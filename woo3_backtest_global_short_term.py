@@ -88,8 +88,8 @@ def backtest(data, ticker):
 
     should_buy = True
 
-    # [조건 0] 첫 매수일 때, 등락율이 -1% 미만이어야 함
-    if is_first_buy and change_rate >= -1:
+    # [조건 0] 첫 번째, 두 번째 매수일 때, 등락율이 -1% 미만이어야 함
+    if group_buy_count < 2 and change_rate >= -1:
       should_buy = False
 
     # [조건 1] 첫 매수가 아닌데 가격이 올랐으면 매수 스킵
