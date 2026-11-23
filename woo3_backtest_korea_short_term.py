@@ -21,7 +21,7 @@ def sell_condition_technical_bounce(df):
 
 def sell_condition_snap_back(df):
   """스냅백 매도 조건 - 20일선 돌파 (매수 회수가 많을 때)."""
-  return (df['Close'] > df['MA_20']) & (df['ADX'] > 25) & df['DI'] & df['Bullish']
+  return (df['Close'] > df['MA_20']) & (df['ADX'] > 25) & df['DI'] # & df['Bullish']
 
 def backtest(data, ticker):
   """Backtest with group-level batch selling (all positions sold at once)."""
@@ -88,8 +88,8 @@ def backtest(data, ticker):
 
     should_buy = True
 
-    # [조건 0] 첫 매수일 때, 등락율이 -1% 미만이어야 함
-    if is_first_buy and change_rate >= -1:
+    # [조건 0] 첫 번째, 두 번째 매수일 때, 등락율이 -1% 미만이어야 함
+    if group_buy_count < 2 and change_rate >= -1:
       should_buy = False
 
     # [조건 1] 첫 매수가 아닌데 가격이 올랐으면 매수 스킵
