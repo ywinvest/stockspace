@@ -5,6 +5,7 @@ from datetime import datetime
 from functools import partial
 
 import FinanceDataReader as fdr
+from FinanceDataReader.krx.listing import KrxMarcapListing
 import pandas as pd
 import pandas_ta as ta
 from dotenv import load_dotenv
@@ -649,8 +650,8 @@ if __name__ == "__main__":
     print("✅ KRX 로그인 성공! 세션 쿠키가 확보되었습니다.")
 
     all_stocks = pd.concat([
-      fdr.StockListing('KOSPI'),
-      fdr.StockListing('KOSDAQ')
+      KrxMarcapListing('KOSPI').read(),
+      KrxMarcapListing('KOSDAQ').read()
     ], ignore_index=True)
 
     # 윤달(2월 29일) 방어 로직 포함
