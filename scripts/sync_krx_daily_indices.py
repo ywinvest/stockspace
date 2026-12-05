@@ -29,14 +29,14 @@ def sync_market_data(target_date: str):
     start_date = start_dt.strftime('%Y-%m-%d')
     end_date = target_dt.strftime('%Y-%m-%d')
     
-    market_codes = {"KS11": "KOSPI", "KQ11": "KOSDAQ"}
+    market_codes = {"KS11": ("KOSPI", "NAVER:KOSPI"), "KQ11": ("KOSDAQ", "NAVER:KOSDAQ")}
     
     start_time = time.time()
     
-    for code, market_name in market_codes.items():
+    for code, (market_name, fdr_symbol) in market_codes.items():
         print(f"\n--- Syncing {market_name} ({code}) up to {end_date} ---")
         try:
-            df = fdr.DataReader(code, start_date, end_date)
+            df = fdr.DataReader(fdr_symbol, start_date, end_date)
             if df.empty:
                 print(f"No data for {market_name}")
                 continue

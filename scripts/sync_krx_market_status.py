@@ -24,12 +24,12 @@ def sync_market_status():
     today_str = datetime.today().strftime('%Y-%m-%d')
     
     # KOSPI (KS11) and KOSDAQ (KQ11)
-    market_codes = ["KS11", "KQ11"]
+    market_codes = {"KS11": "NAVER:KOSPI", "KQ11": "NAVER:KOSDAQ"}
     
     with Session(engine) as session:
-        for market_code in market_codes:
+        for market_code, fdr_symbol in market_codes.items():
             print(f"Syncing market status for {market_code}...")
-            df = fdr.DataReader(market_code, start_date)
+            df = fdr.DataReader(fdr_symbol, start_date)
             if df.empty:
                 print(f"No data for {market_code}")
                 continue

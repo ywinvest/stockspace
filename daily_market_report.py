@@ -112,8 +112,8 @@ def main():
 
   print("0. 시장 지수 및 시스템 신호 산출 중...")
   try:
-    kospi_status, kospi_change = get_market_status('KS11')
-    kosdaq_status, kosdaq_change = get_market_status('KQ11')
+    kospi_status, kospi_change = get_market_status('NAVER:KOSPI')
+    kosdaq_status, kosdaq_change = get_market_status('NAVER:KOSDAQ')
   except Exception as e:
     kospi_status = f"데이터 수집 실패 ({e})"
     kospi_change = 0.0
