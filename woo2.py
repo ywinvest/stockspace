@@ -410,23 +410,23 @@ def truncate_name(name, max_length=10):
   return name[:max_length-1] + '…' if len(name) > max_length else name
 
 
-def find_sell_candidates(trades_data):
+def find_sell_candidates(trades_data, target_date):
   """
-  trades_data에서 오늘 날짜에 1차 또는 최종 매도가 발생한 거래를 필터링합니다.
+  trades_data에서 기준 거래일에 1차 또는 최종 매도가 발생한 거래를 필터링합니다.
   """
   if trades_data.empty:
     return pd.DataFrame()
 
   # NaT(결측값)를 제외하고 날짜 비교
-  sell_today = pd.to_datetime(trades_data['Sell_Date']).dt.date == today.date()
-  full_sell_today = pd.to_datetime(trades_data['Full_Sell_Date']).dt.date == today.date()
+  sell_today = pd.to_datetime(trades_data['Sell_Date']).dt.date == target_date
+  full_sell_today = pd.to_datetime(trades_data['Full_Sell_Date']).dt.date == target_date
 
   # fillna(False)를 통해 NaT 값으로 인한 오류 방지
   return trades_data[sell_today.fillna(False) | full_sell_today.fillna(False)].copy()
 
 
-def send_sell_to_slack(sell_data):
-  """오늘의 매도 후보 종목을 슬랙으로 전송합니다."""
+def send_sell_to_slack(sell_data, target_date):
+  """기준 거래일의 매도 후보 종목을 슬랙으로 전송합니다."""
 
   token = os.getenv("SLACK_BOT_TOKEN")
   channel = os.getenv("SLACK_CHANNEL")
@@ -434,7 +434,7 @@ def send_sell_to_slack(sell_data):
 
   try:
     builder.add_line(
-        f"{today.year}년 {today.month}월 {today.day}일 매도 후보",
+        f"{target_date.year}년 {target_date.month}월 {target_date.day}일 매도 후보",
         bold=True
     )
 
@@ -446,14 +446,14 @@ def send_sell_to_slack(sell_data):
 
     sell_data['return_val'] = sell_data.apply(
         lambda row: (row['Full_Sell_Price'] / row['Buy_Price'] - 1) * 100
-        if pd.notna(row['Full_Sell_Date']) and pd.to_datetime(row['Full_Sell_Date']).date() == today.date()
+        if pd.notna(row['Full_Sell_Date']) and pd.to_datetime(row['Full_Sell_Date']).date() == target_date
         else (row['Sell_Price'] / row['Buy_Price'] - 1) * 100,
         axis=1
     )
     sell_data = sell_data.sort_values(by='return_val', ascending=False).copy()
 
     for _, row in sell_data.iterrows():
-      sell_type = "full" if pd.notna(row['Full_Sell_Date']) and pd.to_datetime(row['Full_Sell_Date']).date() == today.date() else "half"
+      sell_type = "full" if pd.notna(row['Full_Sell_Date']) and pd.to_datetime(row['Full_Sell_Date']).date() == target_date else "half"
       return_val = row['return_val']
       if return_val > 0 and sell_type == "full":
         emoji = "red_full_circle"
@@ -485,23 +485,21 @@ def send_sell_to_slack(sell_data):
     print(f"Error sending sell candidates to Slack: {e}")
 
 
-def send_to_slack(trades_data, kospi, kosdaq):
+def send_to_slack(trades_data, kospi, kosdaq, target_date):
   try:
-    # 오늘 날짜 가져오기
-    today = datetime.today()
     token = os.getenv("SLACK_BOT_TOKEN")
     channel = os.getenv("SLACK_CHANNEL")
 
-    # 오늘 날짜의 매수 신호만 필터링
-    today_trades = trades_data[trades_data['Buy_Date'].dt.date == today.date()] if not trades_data.empty else pd.DataFrame()
-    today_kospi = kospi[kospi.index.date == today.date()] if not kospi.empty else pd.DataFrame()
-    today_kosdaq = kosdaq[kosdaq.index.date == today.date()] if not kosdaq.empty else pd.DataFrame()
+    # 기준 거래일의 매수 신호만 필터링
+    today_trades = trades_data[trades_data['Buy_Date'].dt.date == target_date] if not trades_data.empty else pd.DataFrame()
+    today_kospi = kospi[kospi.index.date == target_date] if not kospi.empty else pd.DataFrame()
+    today_kosdaq = kosdaq[kosdaq.index.date == target_date] if not kosdaq.empty else pd.DataFrame()
 
     builder = SlackMessageBuilder()
 
     # 헤더 추가
     builder.add_line(
-        f"{today.year}년 {today.month}월 {today.day}일 매수 후보",
+        f"{target_date.year}년 {target_date.month}월 {target_date.day}일 매수 후보",
         bold=True
     )
 
@@ -659,7 +657,7 @@ if __name__ == "__main__":
     except ValueError:
       two_years_ago = today.replace(year=today.year - 2, day=28)
 
-    kospi = fdr.DataReader('KS11', two_years_ago)
+    kospi = fdr.DataReader('NAVER:KOSPI', two_years_ago)
     kospi['RSI'] = ta.rsi(kospi['Close'], length=14)
     adx_data = ta.adx(high=kospi['High'], low=kospi['Low'], close=kospi['Close'], length=14, mamode='EMA')
     kospi['ADX'] = adx_data['ADX_14']
@@ -669,7 +667,7 @@ if __name__ == "__main__":
     kospi['MA60_Up'] = kospi['Close'] > kospi['Close'].rolling(window=60).mean()
     kospi['MA120_Up'] = kospi['Close'] > kospi['Close'].rolling(window=120).mean()
 
-    kosdaq = fdr.DataReader('KQ11', two_years_ago)
+    kosdaq = fdr.DataReader('NAVER:KOSDAQ', two_years_ago)
     kosdaq['RSI'] = ta.rsi(kosdaq['Close'], length=14)
     adx_data = ta.adx(high=kosdaq['High'], low=kosdaq['Low'], close=kosdaq['Close'], length=14, mamode='EMA')
     kosdaq['ADX'] = adx_data['ADX_14']
@@ -684,14 +682,22 @@ if __name__ == "__main__":
     result_data = rs.calculate_relative_strength(result_data)
     filtered_data = filter_common_stocks(result_data)
 
+    # 최근 거래일 결정 (주말/휴장일 실행 시 직전 거래일 기준)
+    if not kospi.empty:
+      target_date = kospi.index.max().date()
+    elif not kosdaq.empty:
+      target_date = kosdaq.index.max().date()
+    else:
+      target_date = today.date()
+
     # buy_and_sell 함수를 사용하여 매수 후보 찾기
     trades_data = buy_and_sell(filtered_data, kospi, kosdaq)
 
-    # Slack 메시지 전송 (오늘 날짜 매수 신호만)
-    send_to_slack(trades_data, kospi, kosdaq)
+    # Slack 메시지 전송 (최근 거래일 매수 신호만)
+    send_to_slack(trades_data, kospi, kosdaq, target_date)
 
-    sell_candidates = find_sell_candidates(trades_data)
-    send_sell_to_slack(sell_candidates)
+    sell_candidates = find_sell_candidates(trades_data, target_date)
+    send_sell_to_slack(sell_candidates, target_date)
   except Exception as e:
     print(f"Error in main execution: {e}")
 
