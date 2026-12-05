@@ -26,14 +26,14 @@ def migrate_market_data(start_year: int, end_year: int):
     start_date = f"{start_year}-01-01"
     end_date = f"{end_year}-12-31"
     
-    market_codes = {"KS11": ("KOSPI", "NAVER:KOSPI"), "KQ11": ("KOSDAQ", "NAVER:KOSDAQ")}
+    market_codes = {"KS11": "KOSPI", "KQ11": "KOSDAQ"}
     
     start_time = time.time()
     
-    for code, (market_name, fdr_symbol) in market_codes.items():
+    for code, market_name in market_codes.items():
         print(f"\n--- Migrating {market_name} ({code}) from {start_date} to {end_date} ---")
         try:
-            df = fdr.DataReader(fdr_symbol, start_date, end_date)
+            df = fdr.DataReader(code, start_date, end_date)
             if df.empty:
                 print(f"No data for {market_name}")
                 continue
