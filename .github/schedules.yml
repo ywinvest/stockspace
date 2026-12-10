@@ -1,0 +1,30 @@
+# Declarative schedule configuration for GitHub Actions workflows.
+# Managed via GitOps: synced to cron-job.org by .github/workflows/sync-cron-jobs.yml.
+#
+# cron-job.org wdays: 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat, -1=Every day
+
+title_prefix: "[stockspace]"
+timezone: "Asia/Seoul"
+default_ref: "main"
+
+jobs:
+  - name: woo1-main
+    workflow: woo1-main.yml
+    hours: [15]
+    minutes: [20]
+    wdays: [1, 2, 3, 4, 5] # Mon-Fri 15:20 KST
+    enabled: true
+
+  - name: woo2-main
+    workflow: woo2-main.yml
+    hours: [15]
+    minutes: [20]
+    wdays: [1, 2, 3, 4, 5] # Mon-Fri 15:20 KST
+    enabled: true
+
+  - name: daily-update
+    workflow: daily_update.yml
+    hours: [20]
+    minutes: [0]
+    wdays: [1, 2, 3, 4, 5] # Mon-Fri 20:00 KST
+    enabled: true
