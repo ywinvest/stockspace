@@ -1,12 +1,12 @@
 # AGENTS.md
 
-> **README for AI Coding Agents** — This file provides the architectural context, directory structure, conventions, commands, and refactoring roadmap required to work effectively on the **Winvest (`stockspace`)** repository.
+> **README for AI Coding Agents** — This file provides the architectural context, directory structure, conventions, commands, and refactoring roadmap required to work effectively on the **Stockspace (`stockspace`)** repository.
 
 ---
 
 ## 1. Project Overview & Architectural Standard
 
-**Winvest (`stockspace`)** is a Korean stock market analytics web platform and automated quantitative data pipeline.
+**Stockspace (`stockspace`)** is a Korean stock market analytics web platform and automated quantitative data pipeline.
 - **Web Application (SSR Hypermedia)**: Serves daily market health signals (KOSPI/KOSDAQ) and Relative Strength (RS) stock rankings using **FastAPI + Jinja2 + HTMX + Alpine.js + Tailwind CSS v4 + DaisyUI v5**.
 - **Analytics & Storage Layer**: Uses **Tinybird (ClickHouse)** for sub-second analytical queries (`tinybird/`) and **Supabase PostgreSQL + SQLModel** (`db.py`, `models.py`) for relational persistence.
 - **Automated Data Pipelines & Quant Strategies**: GitHub Actions workflows (`.github/workflows/`) and batch scripts (`scripts/`) ingest daily KRX stock/index data, compute technical indicators (RS, MA, RSI, ADX), and execute quantitative strategies.
@@ -52,7 +52,7 @@ This repository standardizes on the backend architecture of **[`fastapi/full-sta
 ## 3. Directory Structure (`full-stack-fastapi-template` SSR Layout)
 
 ```text
-winvest/
+stockspace/
 ├── app/                             # Main Web Application Package
 │   ├── main.py                      # FastAPI app entrypoint, StaticFiles mount, api_router include
 │   ├── models.py                    # SQLModel table & schema definitions
