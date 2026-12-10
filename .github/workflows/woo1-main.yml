@@ -1,11 +1,12 @@
 name: woo1 - Send signal
 
 on:
+  # Schedules are managed via .github/schedules.yml (synced to cron-job.org)
   workflow_dispatch:
-  schedule:
-  # 매주 월~금, 대기열로 인해 발생하는 지연시간을 고려함
-  - cron: "56 5 * * 1-5"  # 오후 2:56 (UTC+9)
-#  - cron: "5 6 * * 1-5"  # 오후 3:05 (UTC+9)
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
 
 jobs:
   run-python:

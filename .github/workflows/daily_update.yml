@@ -1,15 +1,17 @@
 name: Daily Stock Ingestion & RS Calculation
 
 on:
-  schedule:
-    # Runs at 08:00 UTC (17:00 KST / 5:00 PM KST) every day from Mon to Fri
-    - cron: '0 8 * * 1-5'
+  # Schedules are managed via .github/schedules.yml (synced to cron-job.org)
   workflow_dispatch:
     inputs:
       date:
         description: 'Target date (YYYYMMDD or YYYY-MM-DD). Leave empty for latest trading date.'
         required: false
         type: string
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
 
 jobs:
   run-daily-scripts:

@@ -1,0 +1,56 @@
+name: Sync cron-job.org Schedules (GitOps)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/schedules.yml"
+      - "scripts/sync_cron_jobs.py"
+      - ".github/workflows/*.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".github/schedules.yml"
+      - "scripts/sync_cron_jobs.py"
+      - ".github/workflows/sync-cron-jobs.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview sync plan without modifying cron-job.org"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: "sync-cron-jobs"
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install PyYAML
+        run: pip install --quiet pyyaml
+
+      - name: Validate & Plan (Dry Run on PR or dry_run=true)
+        if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        env:
+          CRONJOB_ORG_API_KEY: ${{ secrets.CRONJOB_ORG_API_KEY }}
+          GH_WORKFLOW_DISPATCH_TOKEN: ${{ secrets.GH_WORKFLOW_DISPATCH_TOKEN }}
+        run: python scripts/sync_cron_jobs.py --dry-run
+
+      - name: Sync schedules to cron-job.org (Apply on main)
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run != true) }}
+        env:
+          CRONJOB_ORG_API_KEY: ${{ secrets.CRONJOB_ORG_API_KEY }}
+          GH_WORKFLOW_DISPATCH_TOKEN: ${{ secrets.GH_WORKFLOW_DISPATCH_TOKEN }}
+        run: python scripts/sync_cron_jobs.py
