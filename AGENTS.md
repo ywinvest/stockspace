@@ -69,7 +69,8 @@ stockspace/
 │   └── static/                      # Static assets
 ├── tinybird/                        # Tinybird Python SDK (client.py, datasources/, pipes/)
 ├── scripts/                         # Standalone KRX data ingestion, backfilling & quant scripts
-├── tasks/                           # Living Product Requirements Documents (prd-*.md)
+├── openspec/                        # Spec-Driven Development (specs/ truth, changes/ active proposals, config.yaml)
+├── tasks/                           # Historical Product Requirements Documents (legacy prd-*.md)
 └── .github/workflows/               # Scheduled GitHub Actions for daily ingestion & trading bots
 ```
 
@@ -149,10 +150,12 @@ python scripts/ingest_daily_krx_adjusted_stocks.py
 
 ## 6. Workflow, Testing & Git Conventions
 
-### PRD-First Development
-- Feature specifications live in `tasks/prd-*.md` (e.g., `tasks/prd-market-dashboard.md`, `tasks/prd-rs-dashboard.md`, `tasks/prd-rs-drawer.md`).
-- **Before implementing or modifying a feature**, read the corresponding PRD in `tasks/`. If building a major new feature without a PRD, use the `prd` skill to draft or update one first.
-- Check off completed task items (`- [x]`) in the PRD as implementation progresses.
+### Spec-Driven Development (OpenSpec)
+- **Primary Workflow (`openspec/`)**: Feature planning, specification, and implementation follow **OpenSpec** (`openspec/config.yaml`):
+  - **`openspec/specs/`**: Canonical Single Source of Truth for current system capabilities, financial indicator formulas, data contracts, and UI behavior.
+  - **`openspec/changes/<change-name>/`**: Active change proposals (`proposal.md`, delta `specs/`, `design.md`, `tasks.md`).
+  - Standard flow: Explore (`openspec-explore`, optional) → Propose (`openspec-propose`) → Apply (`openspec-apply-change`, checking off `tasks.md`) → Archive (`openspec-archive-change`, merging delta specs into `openspec/specs/`).
+- **Historical PRDs (`tasks/prd-*.md`)**: Prior features were documented in `tasks/prd-*.md`. Refer to `tasks/` for historical context when a capability has not yet been captured in `openspec/specs/`, and author new changes under `openspec/changes/`.
 
 ### Verification & Testing
 - Verify web UI changes by running the local server and inspecting both desktop and mobile viewports (or using Playwright via the `webapp-testing` skill).
@@ -181,6 +184,7 @@ When working on specific technical domains in this repository, read the correspo
 | Tinybird datasources, SQL pipes, CLI (`tb`), and Python SDK | `.agents/skills/tinybird-best-practices/SKILL.md`, `.agents/skills/tinybird-python-sdk-guidelines/SKILL.md`, `.agents/skills/tinybird-cli-guidelines/SKILL.md` |
 | ClickHouse SQL & schema optimization | `.agents/skills/clickhouse-best-practices/SKILL.md` |
 | Supabase & PostgreSQL schema/query optimization | `.agents/skills/supabase/SKILL.md`, `.agents/skills/supabase-postgres-best-practices/SKILL.md` |
-| PRD authoring & task tracking (`tasks/prd-*.md`) | `.agents/skills/prd/SKILL.md` |
+| Spec-Driven Development (OpenSpec explore, propose, apply, sync, archive) | `.agents/skills/openspec/SKILL.md`, `.agents/skills/openspec-propose/SKILL.md`, `.agents/skills/openspec-apply-change/SKILL.md`, `.agents/skills/openspec-archive-change/SKILL.md` |
+| Legacy PRD authoring & task tracking (`tasks/prd-*.md`) | `.agents/skills/prd/SKILL.md` |
 | Playwright browser verification & E2E testing | `.agents/skills/webapp-testing/SKILL.md` |
 | Git branches, commits, and PR creation | `.agents/skills/conventional-branch/SKILL.md`, `.agents/skills/conventional-commit/SKILL.md`, `.agents/skills/pr-creator/SKILL.md` |

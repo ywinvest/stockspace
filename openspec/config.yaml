@@ -1,0 +1,17 @@
+schema: spec-driven
+
+context: |
+  Language: Korean
+  All artifacts must be written in Korean.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Follow architectural boundaries and indicator/schema naming conventions defined in AGENTS.md (e.g., ma20, rs_3m, prev_high_52w, is_52w_high).
+skillsScope: project
+
+rules:
+  proposal:
+    - Explicitly state what is out of scope (Non-Goals).
+    - Identify affected system layers among scripts/, tinybird/, app/models.py & app/crud/, and app/templates/.
+  specs:
+    - For financial indicators and quantitative strategies, specify exact formulas, lookback windows, comparison operators (> vs >=), and market edge cases (e.g., trading halt amount == 0, intraday wicks / shift(1), corporate action adjustments).
+  tasks:
+    - Include concrete verification steps matching affected layers (e.g., script --dry-run, Tinybird pipe output check, FastAPI/HTMX Light & Dark theme verification).
