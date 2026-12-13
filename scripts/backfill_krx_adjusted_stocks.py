@@ -104,7 +104,7 @@ def detect_price_discrepancies(target_date: str) -> list[dict]:
     return list(unique_tickers.values())
 
 
-def get_ticker_start_date(code: str, session: requests.Session | None = None) -> str:
+def get_ticker_start_date(code: str) -> str:
     """Fetch earliest recorded date for ticker in Tinybird (defaults to 2024-01-01)."""
     query = f"""
         SELECT 
@@ -113,15 +113,13 @@ def get_ticker_start_date(code: str, session: requests.Session | None = None) ->
         FROM {DATASOURCE_NAME}
         WHERE code = '{code}'
     """
-    rows = query_tinybird(query, session=session)
+    rows = query_tinybird(query)
     if rows and rows[0].get("cnt", 0) > 0 and rows[0].get("min_date"):
         return rows[0]["min_date"]
     return "2024-01-01"
 
 
-def fetch_existing_rs_scores(
-    code: str, start_date: str, session: requests.Session | None = None
-) -> pd.DataFrame:
+def fetch_existing_rs_scores(code: str, start_date: str) -> pd.DataFrame:
     """Fetch existing Relative Strength scores to preserve them during historical backfill."""
     query = f"""
         SELECT 
@@ -134,20 +132,10 @@ def fetch_existing_rs_scores(
         FROM {DATASOURCE_NAME}
         WHERE code = '{code}' AND date >= '{start_date}'
     """
-    rows = query_tinybird(query, session=session)
+    rows = query_tinybird(query)
     if not rows:
         return pd.DataFrame()
     return pd.DataFrame(rows)
-
-
-def build_batch_delete_condition(items: list[tuple[str, str]]) -> str:
-    """Build a single ClickHouse WHERE condition for deleting multiple (code, start_date) ranges."""
-    clauses = []
-    for code, start_date in items:
-        safe_code = str(code).replace("'", "''")
-        safe_start = str(start_date).replace("'", "''")
-        clauses.append(f"(code = '{safe_code}' AND date >= '{safe_start}')")
-    return " OR ".join(clauses)
 
 
 def delete_ticker_records(code: str, start_date: str):
@@ -155,7 +143,7 @@ def delete_ticker_records(code: str, start_date: str):
     delete_existing_records(
         tinybird.krx_daily_adjusted_stocks,
         DATASOURCE_NAME,
-        build_batch_delete_condition([(code, start_date)]),
+        f"code = '{code}' AND date >= '{start_date}'",
     )
 
 
@@ -246,22 +234,22 @@ def format_for_tinybird(df: pd.DataFrame, code: str) -> pd.DataFrame:
     return df_formatted[final_cols]
 
 
-def prepare_ticker_backfill(
+def backfill_ticker_history(
     code: str,
-    query_session: requests.Session | None = None,
-) -> tuple[str, str, pd.DataFrame] | None:
+    dry_run: bool = False,
+    session: requests.Session | None = None,
+) -> int:
     """
-    Fetch historical adjusted prices from FDR, compute indicators, merge retained RS scores,
-    and format the DataFrame for Tinybird without performing any write operations.
-    Safe to run concurrently across multiple threads.
+    Backfills a single ticker's historical adjusted prices, MAs, and returns.
+    Preserves existing cross-sectional RS scores from Tinybird where available.
     """
     # 1. Determine effective start date in Tinybird
-    effective_start = get_ticker_start_date(code, session=query_session)
+    effective_start = get_ticker_start_date(code)
 
-    print(f"\n⚡ [{code}] Preparing historical adjusted prices from {effective_start}...", flush=True)
+    print(f"\n⚡ [{code}] Backfilling historical adjusted prices from {effective_start}...", flush=True)
 
     # 2. Fetch existing RS scores before deleting to preserve them
-    existing_rs_df = fetch_existing_rs_scores(code, effective_start, session=query_session)
+    existing_rs_df = fetch_existing_rs_scores(code, effective_start)
     if not existing_rs_df.empty:
         print(f"  -> Retained {len(existing_rs_df):,} existing RS scores for [{code}].", flush=True)
 
@@ -270,11 +258,11 @@ def prepare_ticker_backfill(
         df = fdr.DataReader(code)
     except Exception as e:
         print(f"❌ Failed to fetch FDR data for [{code}]: {e}", flush=True)
-        return None
+        return 0
 
     if df is None or df.empty:
         print(f"⚠️ No data returned from FDR for [{code}].", flush=True)
-        return None
+        return 0
 
     # 4. Calculate return indicators, Moving Averages, and Highs
     df = rs.calculate_indicators(df)
@@ -296,7 +284,7 @@ def prepare_ticker_backfill(
     df = df[df["date_str"] >= effective_start].copy()
     if df.empty:
         print(f"⚠️ No rows remaining after date filter for [{code}].", flush=True)
-        return None
+        return 0
 
     # 5. Merge retained RS scores if available
     if not existing_rs_df.empty:
@@ -311,24 +299,6 @@ def prepare_ticker_backfill(
 
     # 6. Format schema
     df_db = format_for_tinybird(df, code)
-    print(f"  -> Prepared {len(df_db):,} rows for [{code}] (from {effective_start}).", flush=True)
-    return code, effective_start, df_db
-
-
-def backfill_ticker_history(
-    code: str,
-    dry_run: bool = False,
-    session: requests.Session | None = None,
-) -> int:
-    """
-    Backfills a single ticker's historical adjusted prices, MAs, and returns.
-    Preserves existing cross-sectional RS scores from Tinybird where available.
-    """
-    prepared = prepare_ticker_backfill(code)
-    if prepared is None:
-        return 0
-
-    _, effective_start, df_db = prepared
 
     if dry_run:
         print(f"🔍 [DRY RUN] [{code}] Would backfill {len(df_db):,} rows from {effective_start}.", flush=True)
@@ -337,30 +307,24 @@ def backfill_ticker_history(
         print(df_db[["date", "code", "close", "change", "ma5", "rs", "prev_high_52w", "prev_high_all_time"]].tail(2), flush=True)
         return len(df_db)
 
-    # Delete outdated historical records in Tinybird
+    # 7. Delete outdated historical records in Tinybird
     delete_ticker_records(code, effective_start)
 
-    # Upload fresh Parquet file
+    # 8. Upload fresh Parquet file
     sess = session or create_retry_session(allowed_methods=["POST"], status_forcelist=[429])
     success = upload_parquet_to_tinybird(DATASOURCE_NAME, df_db, sess)
     if success:
         print(f"✅ [{code}] Successfully backfilled {len(df_db):,} historical rows.", flush=True)
         return len(df_db)
-    return 0
+    else:
+        return 0
 
 
 def backfill_daily_discrepancies(
-    target_date: str,
-    dry_run: bool = False,
-    workers: int = 5,
-    delete_chunk_size: int = 30,
-    upload_batch_size: int = 250000,
+    target_date: str, dry_run: bool = False, workers: int = 5
 ) -> int:
     """
     Scans for price discrepancies on target_date and backfills history for affected tickers.
-    Fetches and calculates indicators in parallel, then performs batched sequential deletes
-    and batched Parquet uploads to respect Tinybird's concurrent delete job limit (1) and
-    avoid HTTP 429 rate limits.
     """
     if not is_trading_date(target_date):
         print(
@@ -378,123 +342,44 @@ def backfill_daily_discrepancies(
 
     print(f"\n📋 Discrepant Tickers to Backfill ({len(target_codes)}): {target_codes}", flush=True)
     t0 = time.time()
+    total_rows = 0
 
-    # Phase 1: Parallel fetch & indicator computation (read-only against Tinybird)
-    query_session = create_retry_session(
-        allowed_methods=["GET"],
-        status_forcelist=[429, 500, 502, 503, 504],
-    )
-    prepared_items: list[tuple[str, str, pd.DataFrame]] = []
-    failed_codes: list[str] = []
+    upload_session = create_retry_session(allowed_methods=["POST"], status_forcelist=[429])
 
     if len(target_codes) == 1:
-        res = prepare_ticker_backfill(target_codes[0], query_session=query_session)
-        if res is not None:
-            prepared_items.append(res)
-        else:
-            failed_codes.append(target_codes[0])
+        total_rows += backfill_ticker_history(
+            target_codes[0],
+            dry_run=dry_run,
+            session=upload_session,
+        )
     else:
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
             future_to_code = {
                 executor.submit(
-                    prepare_ticker_backfill,
+                    backfill_ticker_history,
                     code,
-                    query_session,
+                    dry_run,
+                    upload_session,
                 ): code
                 for code in target_codes
             }
             for future in concurrent.futures.as_completed(future_to_code):
                 code = future_to_code[future]
                 try:
-                    res = future.result()
-                    if res is not None:
-                        prepared_items.append(res)
-                    else:
-                        failed_codes.append(code)
+                    count = future.result()
+                    total_rows += count
                 except Exception as e:
-                    print(f"❌ Error preparing [{code}]: {e}", flush=True)
-                    failed_codes.append(code)
-
-    if failed_codes:
-        print(f"⚠️ Skipped/failed tickers during preparation ({len(failed_codes)}): {failed_codes}", flush=True)
-
-    if not prepared_items:
-        print("⚠️ No ticker data prepared for backfill. Skipping Tinybird writes.", flush=True)
-        return 0
-
-    # Keep deterministic ordering matching target_codes
-    order_map = {code: idx for idx, code in enumerate(target_codes)}
-    prepared_items.sort(key=lambda item: order_map.get(item[0], len(target_codes)))
-
-    total_rows = sum(len(df_db) for _, _, df_db in prepared_items)
-
-    if dry_run:
-        for code, effective_start, df_db in prepared_items:
-            print(f"🔍 [DRY RUN] [{code}] Would backfill {len(df_db):,} rows from {effective_start}.", flush=True)
-            print(
-                df_db[["date", "code", "close", "change", "ma5", "rs", "prev_high_52w", "prev_high_all_time"]].head(2),
-                flush=True,
-            )
-            print("  ...", flush=True)
-            print(
-                df_db[["date", "code", "close", "change", "ma5", "rs", "prev_high_52w", "prev_high_all_time"]].tail(2),
-                flush=True,
-            )
-        delete_cond_preview = build_batch_delete_condition(
-            [(code, start_date) for code, start_date, _ in prepared_items[:delete_chunk_size]]
-        )
-        print(f"\n🔍 [DRY RUN] Batch delete condition preview: {delete_cond_preview}", flush=True)
-        elapsed = time.time() - t0
-        print("\n" + "=" * 60, flush=True)
-        print(
-            f"🎉 [DRY RUN] Backfill Complete! Prepared {len(prepared_items)}/{len(target_codes)} ticker(s), "
-            f"{total_rows:,} rows in {elapsed:.2f}s.",
-            flush=True,
-        )
-        print("=" * 60, flush=True)
-        return total_rows
-
-    # Phase 2: Sequential batch delete (respects Tinybird max 1 concurrent delete job limit)
-    print(
-        f"\n🗑️ Executing batched delete for {len(prepared_items)} ticker(s) "
-        f"(chunk size: {delete_chunk_size})...",
-        flush=True,
-    )
-    for i in range(0, len(prepared_items), delete_chunk_size):
-        chunk = prepared_items[i : i + delete_chunk_size]
-        delete_condition = build_batch_delete_condition(
-            [(code, start_date) for code, start_date, _ in chunk]
-        )
-        delete_existing_records(
-            tinybird.krx_daily_adjusted_stocks,
-            DATASOURCE_NAME,
-            delete_condition,
-        )
-
-    # Phase 3: Batched Parquet upload (avoids concurrent 429 rate limits)
-    combined_df = pd.concat([df_db for _, _, df_db in prepared_items], ignore_index=True)
-    upload_session = create_retry_session(allowed_methods=["POST"], status_forcelist=[429])
-
-    print(
-        f"\n📤 Uploading {len(combined_df):,} combined rows for {len(prepared_items)} ticker(s) "
-        f"in batches of {upload_batch_size:,}...",
-        flush=True,
-    )
-    total_uploaded = 0
-    for i in range(0, len(combined_df), upload_batch_size):
-        batch = combined_df.iloc[i : i + upload_batch_size]
-        upload_parquet_to_tinybird(DATASOURCE_NAME, batch, upload_session)
-        total_uploaded += len(batch)
+                    print(f"❌ Error processing [{code}]: {e}", flush=True)
 
     elapsed = time.time() - t0
+    mode_str = "[DRY RUN] " if dry_run else ""
     print("\n" + "=" * 60, flush=True)
     print(
-        f"🎉 Backfill Complete! Processed {len(prepared_items)}/{len(target_codes)} ticker(s), "
-        f"{total_uploaded:,} rows in {elapsed:.2f}s.",
+        f"🎉 {mode_str}Backfill Complete! Processed {len(target_codes)} ticker(s), {total_rows:,} rows in {elapsed:.2f}s.",
         flush=True,
     )
     print("=" * 60, flush=True)
-    return total_uploaded
+    return total_rows
 
 
 def main():

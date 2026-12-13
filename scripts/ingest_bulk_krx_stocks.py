@@ -92,13 +92,7 @@ def format_for_tinybird(df: pd.DataFrame) -> pd.DataFrame:
     return df[required_cols]
 
 
-def process_year(
-    year: int,
-    session,
-    dry_run: bool = False,
-    truncate_requested: bool = False,
-    truncate_done: bool = False,
-) -> tuple[int, bool]:
+def process_year(year: int, session, dry_run: bool = False, truncate_done: bool = False) -> int:
     """Download, transform, and upload one year of marcap stock data."""
     url = f"https://github.com/FinanceData/marcap/raw/master/data/marcap-{year}.parquet"
     print(f"\n📅 --- Processing Year: {year} ---", flush=True)
@@ -109,28 +103,22 @@ def process_year(
         raw_df = pd.read_parquet(url)
     except Exception as e:
         print(f"❌ Failed to download marcap data for {year}: {e}", flush=True)
-        return 0, truncate_done
+        return 0
 
     print(f"  -> Downloaded {len(raw_df):,} rows in {time.time() - t0:.2f}s.", flush=True)
 
     # Transform
     df_clean = format_for_tinybird(raw_df)
     print(f"  -> Formatted {len(df_clean):,} valid stock records.", flush=True)
-    if df_clean.empty:
-        print(f"⚠️ No valid stock records after formatting for {year}. Skipping.", flush=True)
-        return 0, truncate_done
 
     if dry_run:
         print(f"🔍 [DRY RUN] Would ingest {len(df_clean):,} rows for {year}:", flush=True)
         print(df_clean.head(2), flush=True)
         print(df_clean.tail(2), flush=True)
-        return len(df_clean), truncate_done
+        return len(df_clean)
 
-    # Truncate full table ONLY AFTER the first year's download & formatting succeeded
-    if truncate_requested and not truncate_done:
-        truncate_datasource(DATASOURCE_NAME)
-        truncate_done = True
-    elif not truncate_done:
+    # Delete existing records for year if full truncate wasn't performed
+    if not truncate_done:
         year_condition = f"date >= '{year}-01-01' AND date <= '{year}-12-31'"
         print(f"🗑️ Deleting existing records for {year_condition}...", flush=True)
         delete_existing_records(tinybird.krx_daily_stocks, DATASOURCE_NAME, year_condition)
@@ -143,7 +131,7 @@ def process_year(
         upload_parquet_to_tinybird(DATASOURCE_NAME, chunk, session)
         uploaded_for_year += len(chunk)
 
-    return uploaded_for_year, truncate_done
+    return uploaded_for_year
 
 
 def ingest_bulk_stocks(
@@ -159,31 +147,25 @@ def ingest_bulk_stocks(
     print("=" * 60, flush=True)
     print(f"🚀 Starting KRX Bulk Stock Ingestion ({years_range})", flush=True)
     if truncate:
-        print("⚠️ Mode: Full Table Truncate & Reload (after download verification)", flush=True)
+        print("⚠️ Mode: Full Table Truncate & Reload", flush=True)
     else:
         print(f"ℹ️ Mode: Yearly Partition Replacement ({years_range})", flush=True)
     print("=" * 60, flush=True)
 
+    if truncate and not dry_run:
+        truncate_datasource(DATASOURCE_NAME)
+
     session = create_retry_session(allowed_methods=["POST"], status_forcelist=[429])
     total_uploaded = 0
-    truncate_done = False
 
     for year in years:
-        uploaded, truncate_done = process_year(
+        uploaded = process_year(
             year=year,
             session=session,
             dry_run=dry_run,
-            truncate_requested=truncate,
-            truncate_done=truncate_done,
+            truncate_done=truncate,
         )
         total_uploaded += uploaded
-
-    if total_uploaded == 0:
-        print(
-            "❌ No marcap records were downloaded. Tinybird datasource was left untouched.",
-            flush=True,
-        )
-        sys.exit(1)
 
     elapsed = time.time() - start_time
     mode_str = "[DRY RUN] " if dry_run else ""
@@ -254,3 +236,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
