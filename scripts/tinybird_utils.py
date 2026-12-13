@@ -35,20 +35,53 @@ def check_existing_records(datasource_name: str, target_date: str) -> int:
 
 
 def delete_existing_records(
-    datasource_obj, datasource_name: str, delete_condition: str, timeout: int = 30
+    datasource_obj,
+    datasource_name: str,
+    delete_condition: str,
+    timeout: int = 120,
+    max_retries: int = 5,
+    retry_delay: float = 5.0,
 ):
-    """Selectively delete existing records from Tinybird and poll job until complete."""
-    print(f"🗑️ Deleting records from {datasource_name} ({delete_condition})...", flush=True)
-    try:
-        res = datasource_obj.delete({"delete_condition": delete_condition})
-        job_url = res.get("job_url")
-        if not job_url:
-            print("✅ Delete request accepted without background job.", flush=True)
-            return
+    """Selectively delete existing records from Tinybird and poll job until complete.
 
-        headers = {"Authorization": f"Bearer {TINYBIRD_TOKEN}"}
-        start_poll = time.time()
-        while time.time() - start_poll < timeout:
+    Retries automatically when Tinybird rejects the request due to the concurrent
+    delete job limit (1 active/queued delete job per datasource).
+    """
+    print(f"🗑️ Deleting records from {datasource_name} ({delete_condition})...", flush=True)
+    headers = {"Authorization": f"Bearer {TINYBIRD_TOKEN}"}
+
+    res = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            res = datasource_obj.delete({"delete_condition": delete_condition})
+            break
+        except Exception as e:
+            err_msg = str(e)
+            is_retryable = (
+                "maximum number of concurrent delete jobs" in err_msg.lower()
+                or "429" in err_msg
+                or "too many requests" in err_msg.lower()
+            )
+            if is_retryable and attempt < max_retries:
+                wait_sec = min(retry_delay * (2 ** (attempt - 1)), 30.0)
+                print(
+                    f"⏳ Delete job busy for {datasource_name} (attempt {attempt}/{max_retries}). "
+                    f"Retrying in {wait_sec:.0f}s... ({err_msg})",
+                    flush=True,
+                )
+                time.sleep(wait_sec)
+                continue
+            print(f"❌ Failed to delete existing records from {datasource_name}: {e}", flush=True)
+            raise RuntimeError(f"Failed to delete existing records from {datasource_name}: {e}") from e
+
+    job_url = res.get("job_url") if isinstance(res, dict) else None
+    if not job_url:
+        print("✅ Delete request accepted without background job.", flush=True)
+        return
+
+    start_poll = time.time()
+    while time.time() - start_poll < timeout:
+        try:
             job_res = requests.get(job_url, headers=headers, timeout=10)
             if job_res.ok:
                 status = job_res.json().get("status")
@@ -57,12 +90,16 @@ def delete_existing_records(
                     return
                 elif status in ("error", "failed"):
                     print(f"❌ Delete job failed: {job_res.text}", flush=True)
-                    sys.exit(1)
-            time.sleep(1)
-        print("⚠️ Delete job polling timed out; proceeding.", flush=True)
-    except Exception as e:
-        print(f"❌ Failed to delete existing records from {datasource_name}: {e}", flush=True)
-        sys.exit(1)
+                    raise RuntimeError(f"Delete job failed for {datasource_name}: {job_res.text}")
+        except RuntimeError:
+            raise
+        except Exception as e:
+            print(f"⚠️ Transient error polling delete job for {datasource_name}: {e}", flush=True)
+        time.sleep(1)
+
+    raise TimeoutError(
+        f"Delete job polling timed out after {timeout}s for {datasource_name} ({delete_condition})"
+    )
 
 
 def truncate_datasource(datasource_name: str) -> bool:
@@ -114,12 +151,12 @@ def upload_parquet_to_tinybird(
         upload_elapsed = time.time() - upload_start
         print(f"✅ Upload successful in ⏱️ {upload_elapsed:.2f}s.", flush=True)
         return True
-    except requests.exceptions.RetryError:
+    except requests.exceptions.RetryError as e:
         print("❌ Upload failed: Max retries reached for 429 Rate Limit.", flush=True)
-        sys.exit(1)
+        raise RuntimeError(f"Upload failed for {datasource_name}: Max retries reached for 429 Rate Limit.") from e
     except Exception as e:
         print(f"❌ Upload request failed: {e}", flush=True)
-        sys.exit(1)
+        raise RuntimeError(f"Upload request failed for {datasource_name}: {e}") from e
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
