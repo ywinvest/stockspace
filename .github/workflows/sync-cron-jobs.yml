@@ -1,4 +1,4 @@
-name: Sync cron-job.org Schedules (GitOps)
+name: Sync cron-job.org Schedules
 
 on:
   pull_request:
@@ -38,8 +38,8 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install PyYAML
-        run: pip install --quiet pyyaml
+      - name: Install dependencies
+        run: pip install --quiet pyyaml pydantic httpx
 
       - name: Validate & Plan (Dry Run on PR or dry_run=true)
         if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
