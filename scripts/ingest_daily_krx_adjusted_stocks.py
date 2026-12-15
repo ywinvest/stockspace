@@ -26,15 +26,16 @@ from tinybird_utils import (
     upload_parquet_to_tinybird,
 )
 import FinanceDataReader as fdr
+import krx_listing
 import rs
 
 DATASOURCE_NAME = "krx_daily_adjusted_stocks"
 
 
 def get_active_tickers() -> list[str]:
-    """Fetch active KRX tickers (excluding KONEX) directly via FinanceDataReader."""
-    print("📥 Fetching active KRX tickers via FDR StockListing (excluding KONEX)...", flush=True)
-    df = fdr.StockListing("KRX")
+    """Fetch active KRX tickers (excluding KONEX) via cache-first listing with lazy KRX direct fallback."""
+    print("📥 Fetching active KRX tickers (excluding KONEX)...", flush=True)
+    df = krx_listing.fetch_krx_listing("KRX")
     df = df[df["Market"] != "KONEX"]
     tickers = df["Code"].dropna().unique().tolist()
     print(f"ℹ️ Found {len(tickers):,} active tickers.", flush=True)

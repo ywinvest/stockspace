@@ -1,6 +1,8 @@
 import concurrent.futures
 import os
+import sys
 import time
+import traceback
 from datetime import datetime, timedelta
 from functools import partial
 
@@ -10,7 +12,7 @@ import pandas_ta as ta
 import requests
 from dotenv import load_dotenv
 
-import krx_auth
+import krx_listing
 import woo1
 
 TARGET_RETURN = 1.082
@@ -310,19 +312,10 @@ if __name__ == "__main__":
     # delisting = fdr.StockListing('KRX-DELISTING') # 3천+ 종목 - 상장폐지 종목 전체
     # admin = fdr.StockListing('KRX-ADMIN') # 50+ 종목 - KRX 관리종목
 
-    krx_id = os.getenv("KRX_ID")
-    krx_pw = os.getenv("KRX_PW")
-
-    print("0. KRX 정보데이터시스템 로그인 진행 중...")
-    if not krx_auth.login_krx(krx_id, krx_pw):
-      print("❌ KRX 로그인에 실패했습니다. 아이디와 비밀번호를 확인하세요.")
-      exit()
-    print("✅ KRX 로그인 성공! 세션 쿠키가 확보되었습니다.")
-
-    # 종목 리스트 가져오기 및 필터링
+    # 종목 리스트 가져오기 및 필터링 (캐시 우선 조회, 실패 시 지연 로그인 후 KRX 직접 조회)
     all_stocks = pd.concat([
-      woo1.filter_common_stocks(fdr.StockListing('KOSPI').tail(-100)),
-      woo1.filter_common_stocks(fdr.StockListing('KOSDAQ'))
+      woo1.filter_common_stocks(krx_listing.fetch_krx_listing('KOSPI').tail(-100)),
+      woo1.filter_common_stocks(krx_listing.fetch_krx_listing('KOSDAQ'))
     ], ignore_index=True)
 
     # KOSPI, KOSDAQ 지수 데이터 로드 및 지표 계산
@@ -358,6 +351,8 @@ if __name__ == "__main__":
     # upload_to_github_releases(result_file, release_tag)
   except Exception as e:
     print(f"Error in main execution: {e}")
+    traceback.print_exc()
+    sys.exit(1)
 
   finally:
     end_time = time.time()

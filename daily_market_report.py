@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 # 로컬 모듈 임포트
 import rs
-import krx_auth
+import krx_listing
 import market  # 분리된 시장 분석 모듈
 
 # 시장 신호 매핑 딕셔너리
@@ -75,7 +75,7 @@ def process_stock(row, start_date):
     code = row['Code']
     market = row['Market']
     name = row['Name']
-    chages_ratio = row['ChagesRatio']  # 원본 등락률
+    changes_ratio = row['ChangesRatio']  # 원본 등락률
     marcap = row['Marcap']  # 시가총액
 
     df = fdr.DataReader(code, start_date)
@@ -88,7 +88,7 @@ def process_stock(row, start_date):
     df['Code'] = code
     df['Name'] = name
     df['Market'] = market
-    df['ChagesRatio'] = chages_ratio
+    df['ChangesRatio'] = changes_ratio
     df['Marcap'] = marcap
 
     return df.iloc[[-1]]
@@ -98,17 +98,8 @@ def process_stock(row, start_date):
 def main():
   start_time = time.time()
 
-  # .env 로드 및 KRX 로그인 (인증 우회)
+  # .env 로드 (KRX 로그인은 캐시 조회 실패 시 지연 수행)
   load_dotenv()
-  krx_id = os.getenv("KRX_ID")
-  krx_pw = os.getenv("KRX_PW")
-
-  if not krx_id or not krx_pw:
-    print("❌ 오류: .env 파일에서 KRX_ID/PW를 확인할 수 없습니다.")
-    return
-
-  print("KRX 로그인 진행 중...")
-  krx_auth.login_krx(krx_id, krx_pw)
 
   print("0. 시장 지수 및 시스템 신호 산출 중...")
   try:
@@ -124,17 +115,17 @@ def main():
   # 1. KOSPI/KOSDAQ 리스팅 (상한가 및 거래대금 추출)
   # ---------------------------------------------------------
   print("1. 시장 데이터 수집 중...")
-  df_kospi_list = fdr.StockListing('KOSPI')
-  df_kosdaq_list = fdr.StockListing('KOSDAQ')
+  df_kospi_list = krx_listing.fetch_krx_listing('KOSPI')
+  df_kosdaq_list = krx_listing.fetch_krx_listing('KOSDAQ')
   df_all_market = pd.concat([df_kospi_list, df_kosdaq_list], ignore_index=True)
 
   # 거래대금 TOP 10
   top10_trade_val = df_all_market.sort_values(by="Amount", ascending=False).head(10)
-  trade_val_list = [f"{i+1}위. {row['Name']} ({row['ChagesRatio']}%, {format_market_cap(row['Marcap'])})" for i, (_, row) in enumerate(top10_trade_val.iterrows())]
+  trade_val_list = [f"{i+1}위. {row['Name']} ({row['ChangesRatio']}%, {format_market_cap(row['Marcap'])})" for i, (_, row) in enumerate(top10_trade_val.iterrows())]
 
   # 상한가 종목
-  limit_up_df = df_all_market[df_all_market['ChagesRatio'] >= 29.5].sort_values(by='ChagesRatio', ascending=False)
-  limit_up_list = [f"- {row['Name']} ({row['ChagesRatio']}%, {format_market_cap(row['Marcap'])})" for _, row in limit_up_df.iterrows()]
+  limit_up_df = df_all_market[df_all_market['ChangesRatio'] >= 29.5].sort_values(by='ChangesRatio', ascending=False)
+  limit_up_list = [f"- {row['Name']} ({row['ChangesRatio']}%, {format_market_cap(row['Marcap'])})" for _, row in limit_up_df.iterrows()]
   if not limit_up_list: limit_up_list = ["- 상한가 종목 없음"]
 
   # ---------------------------------------------------------
@@ -178,8 +169,8 @@ def main():
     kosdaq_rs_df = final_df[final_df['Market'].str.contains('KOSDAQ')].sort_values(by=sort_columns, ascending=False).head(5)
 
     # [수정] RS 종목 (종목코드, RS점수, 등락률 ➡ 시가총액 순)
-    kospi_rs_list = [f"{i+1}위. {row['Name']} ({row['Code']}, RS: {row['RS']}, {row['ChagesRatio']}%, {format_market_cap(row['Marcap'])})" for i, (_, row) in enumerate(kospi_rs_df.iterrows())]
-    kosdaq_rs_list = [f"{i+1}위. {row['Name']} ({row['Code']}, RS: {row['RS']}, {row['ChagesRatio']}%, {format_market_cap(row['Marcap'])})" for i, (_, row) in enumerate(kosdaq_rs_df.iterrows())]
+    kospi_rs_list = [f"{i+1}위. {row['Name']} ({row['Code']}, RS: {row['RS']}, {row['ChangesRatio']}%, {format_market_cap(row['Marcap'])})" for i, (_, row) in enumerate(kospi_rs_df.iterrows())]
+    kosdaq_rs_list = [f"{i+1}위. {row['Name']} ({row['Code']}, RS: {row['RS']}, {row['ChangesRatio']}%, {format_market_cap(row['Marcap'])})" for i, (_, row) in enumerate(kosdaq_rs_df.iterrows())]
   else:
     kospi_rs_list = ["데이터 분석 실패"]; kosdaq_rs_list = ["데이터 분석 실패"]
 

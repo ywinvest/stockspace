@@ -1,6 +1,8 @@
 import concurrent.futures
 import os
+import sys
 import time
+import traceback
 from datetime import datetime
 from functools import partial
 
@@ -8,7 +10,7 @@ import FinanceDataReader as fdr
 import pandas as pd
 from dotenv import load_dotenv
 
-import krx_auth
+import krx_listing
 from slack_utils import SlackMessageBuilder, send_slack_message
 
 
@@ -161,19 +163,10 @@ if __name__ == "__main__":
     # 날짜 설정
     today = datetime.today()
 
-    krx_id = os.getenv("KRX_ID")
-    krx_pw = os.getenv("KRX_PW")
-
-    print("0. KRX 정보데이터시스템 로그인 진행 중...")
-    if not krx_auth.login_krx(krx_id, krx_pw):
-      print("❌ KRX 로그인에 실패했습니다. 아이디와 비밀번호를 확인하세요.")
-      exit()
-    print("✅ KRX 로그인 성공! 세션 쿠키가 확보되었습니다.")
-
-    # 종목 리스트 가져오기 및 필터링
+    # 종목 리스트 가져오기 및 필터링 (캐시 우선 조회, 실패 시 지연 로그인 후 KRX 직접 조회)
     all_stocks = pd.concat([
-      filter_common_stocks(fdr.StockListing('KOSPI').tail(-100)),
-      filter_common_stocks(fdr.StockListing('KOSDAQ'))
+      filter_common_stocks(krx_listing.fetch_krx_listing('KOSPI').tail(-100)),
+      filter_common_stocks(krx_listing.fetch_krx_listing('KOSDAQ'))
     ], ignore_index=True)
 
     # 윤달(2월 29일) 방어 로직 포함
@@ -190,6 +183,8 @@ if __name__ == "__main__":
 
   except Exception as e:
     print(f"Error in main execution: {e}")
+    traceback.print_exc()
+    sys.exit(1)
 
   finally:
     end_time = time.time()

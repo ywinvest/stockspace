@@ -12,7 +12,7 @@ from sqlmodel import Session
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.core.db import engine
 from app.models import KrxDailyStock
-import FinanceDataReader as fdr
+import krx_listing
 
 def chunked_iterable(iterable, size):
     """Yield successive chunks from iterable."""
@@ -44,16 +44,17 @@ def update_daily_stock(target_date_str=None):
     #     print("Skipping daily update.")
     #     return
         
-    print(f"1. Fetching today's data ({latest_trading_date}) via FDR StockListing...")
-    df = fdr.StockListing('KRX')
+    print(f"1. Fetching today's data ({latest_trading_date}) via KRX listing...")
+    df = krx_listing.fetch_krx_listing('KRX')
     print(f"  -> Fetching KRX listing took {time.time() - t1:.2f} seconds.")
     
-    # 필수 컬럼 리네임 (ChagesRatio 오타 주의)
+    # 필수 컬럼 리네임 (신규 ChangesRatio 및 구버전 ChagesRatio 모두 지원)
     df.rename(columns={
         'Code': 'code', 'Name': 'name', 'Market': 'market',
         'Open': 'open', 'High': 'high', 'Low': 'low', 'Close': 'close',
         'Volume': 'volume', 'Amount': 'amount', 'Changes': 'changes',
-        'ChagesRatio': 'changes_ratio', 'Marcap': 'marcap', 'Stocks': 'stocks'
+        'ChangesRatio': 'changes_ratio', 'ChagesRatio': 'changes_ratio',
+        'Marcap': 'marcap', 'Stocks': 'stocks'
     }, inplace=True)
     
     df = df.dropna(subset=['close', 'marcap'])
