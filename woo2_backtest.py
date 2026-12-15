@@ -1,6 +1,8 @@
 import concurrent.futures
 import os
+import sys
 import time
+import traceback
 from functools import partial
 
 import FinanceDataReader as fdr
@@ -8,7 +10,7 @@ import pandas as pd
 import pandas_ta as ta
 from dotenv import load_dotenv
 
-import krx_auth
+import krx_listing
 import rs
 import woo1
 import woo2
@@ -70,22 +72,14 @@ if __name__ == "__main__":
     # delisting = fdr.StockListing('KRX-DELISTING') # 3천+ 종목 - 상장폐지 종목 전체
     # admin = fdr.StockListing('KRX-ADMIN') # 50+ 종목 - KRX 관리종목
 
-    krx_id = os.getenv("KRX_ID")
-    krx_pw = os.getenv("KRX_PW")
-
-    print("0. KRX 정보데이터시스템 로그인 진행 중...")
-    if not krx_auth.login_krx(krx_id, krx_pw):
-      print("❌ KRX 로그인에 실패했습니다. 아이디와 비밀번호를 확인하세요.")
-      exit()
-    print("✅ KRX 로그인 성공! 세션 쿠키가 확보되었습니다.")
-
+    # 종목 리스트 가져오기 (캐시 우선 조회, 실패 시 지연 로그인 후 KRX 직접 조회)
     all_stocks = pd.concat([
-      fdr.StockListing('KOSPI'),
-      fdr.StockListing('KOSDAQ')
+      krx_listing.fetch_krx_listing('KOSPI'),
+      krx_listing.fetch_krx_listing('KOSDAQ')
     ], ignore_index=True)
 
     # 상장일 정보 가져오기
-    df_listing = fdr.StockListing('KRX-DESC', "2014")[['Code', 'ListingDate']]
+    df_listing = krx_listing.fetch_krx_listing('KRX-DESC')[['Code', 'ListingDate']]
     # url = 'http://kind.krx.co.kr/corpgeneral/corpList.do?method=download&searchType=13'
     # headers = {
     #   'User-Agent': 'Chrome/78.0.3904.87 Safari/537.36',
@@ -147,6 +141,8 @@ if __name__ == "__main__":
     result_data.to_csv(result_file, index=False, encoding='utf-8-sig')
   except Exception as e:
     print(f"Error in main execution: {e}")
+    traceback.print_exc()
+    sys.exit(1)
 
   finally:
     end_time = time.time()

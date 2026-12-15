@@ -17,16 +17,16 @@ from tinybird_utils import (
     delete_existing_records,
     upload_parquet_to_tinybird,
 )
-import FinanceDataReader as fdr
+import krx_listing
 
 DATASOURCE_NAME = "krx_daily_stocks"
 
 
 def fetch_and_process_krx_stocks(target_date: str) -> pd.DataFrame:
-    """Fetch KRX stock listing via FinanceDataReader and convert to Tinybird schema."""
-    print(f"📥 1. Fetching KRX stock listing for {target_date} via FDR...")
+    """Fetch KRX stock listing (cache-first with lazy KRX direct fallback) and convert to Tinybird schema."""
+    print(f"📥 1. Fetching KRX stock listing for {target_date}...")
     t0 = time.time()
-    df = fdr.StockListing("KRX")
+    df = krx_listing.fetch_krx_listing("KRX")
     print(f"  -> Fetched {len(df):,} raw rows in {time.time() - t0:.2f}s.")
 
     # 1. Rename columns to match Tinybird schema
@@ -45,6 +45,7 @@ def fetch_and_process_krx_stocks(target_date: str) -> pd.DataFrame:
             "Amount": "amount",
             "Changes": "changes",
             "ChangeCode": "change_code",
+            "ChangesRatio": "changes_ratio",
             "ChagesRatio": "changes_ratio",
             "Marcap": "marcap",
             "Stocks": "stocks",

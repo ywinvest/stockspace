@@ -19,6 +19,8 @@ jobs:
     env:
       TINYBIRD_TOKEN: ${{ secrets.TINYBIRD_TOKEN }}
       TINYBIRD_API_URL: ${{ vars.TINYBIRD_API_URL }}
+      KRX_ID: ${{ secrets.KRX_ID }}
+      KRX_PW: ${{ secrets.KRX_PW }}
 
     steps:
       - name: Checkout Repository
