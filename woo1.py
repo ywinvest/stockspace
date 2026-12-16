@@ -163,7 +163,7 @@ if __name__ == "__main__":
     # 날짜 설정
     today = datetime.today()
 
-    # 종목 리스트 가져오기 및 필터링 (캐시 우선 조회, 실패 시 지연 로그인 후 KRX 직접 조회)
+    # 종목 리스트 가져오기 및 필터링 (KRX 직접 조회 우선, 실패 시 캐시 폴백)
     all_stocks = pd.concat([
       filter_common_stocks(krx_listing.fetch_krx_listing('KOSPI').tail(-100)),
       filter_common_stocks(krx_listing.fetch_krx_listing('KOSDAQ'))

@@ -312,7 +312,7 @@ if __name__ == "__main__":
     # delisting = fdr.StockListing('KRX-DELISTING') # 3천+ 종목 - 상장폐지 종목 전체
     # admin = fdr.StockListing('KRX-ADMIN') # 50+ 종목 - KRX 관리종목
 
-    # 종목 리스트 가져오기 및 필터링 (캐시 우선 조회, 실패 시 지연 로그인 후 KRX 직접 조회)
+    # 종목 리스트 가져오기 및 필터링 (KRX 직접 조회 우선, 실패 시 캐시 폴백)
     all_stocks = pd.concat([
       woo1.filter_common_stocks(krx_listing.fetch_krx_listing('KOSPI').tail(-100)),
       woo1.filter_common_stocks(krx_listing.fetch_krx_listing('KOSDAQ'))
