@@ -1,6 +1,7 @@
 import os
 
 import FinanceDataReader as fdr
+import pandas as pd
 
 import krx_auth
 
@@ -17,53 +18,83 @@ def _normalize_listing_columns(df):
   return df
 
 
-def _ensure_krx_login() -> None:
-  """지연 로그인: 캐시 조회 실패 시 최초 1회만 KRX 로그인을 수행합니다."""
+def _validate_marcap_listing(df, market: str) -> None:
+  """장전 빈 스냅샷(Marcap/Close가 모두 NaN 또는 비숫자) 여부를 검증합니다."""
+  if df is None or df.empty:
+    raise ValueError(f"{market} 종목 리스트가 비어 있습니다.")
+
+  if "Marcap" not in df.columns or "Close" not in df.columns:
+    raise ValueError(f"{market} 종목 리스트에 필수 컬럼(Marcap/Close)이 누락되었습니다.")
+
+  valid_marcap = (pd.to_numeric(df["Marcap"], errors="coerce") > 0).sum()
+  valid_close = (pd.to_numeric(df["Close"], errors="coerce") > 0).sum()
+  if valid_marcap == 0 or valid_close == 0:
+    raise ValueError(
+        f"{market} 종목 리스트의 시세/시가총액 데이터가 비어 있습니다 "
+        f"(valid_marcap={valid_marcap}, valid_close={valid_close})."
+    )
+
+
+def _ensure_krx_login() -> bool:
+  """최초 1회만 KRX 로그인을 수행합니다. 자격 증명 미설정/실패 시 False를 반환합니다."""
   global _krx_logged_in
   if _krx_logged_in:
-    return
+    return True
 
   krx_id = os.getenv("KRX_ID")
   krx_pw = os.getenv("KRX_PW")
   if not krx_id or not krx_pw:
-    raise RuntimeError(
-        "KRX_ID/KRX_PW 환경 변수가 설정되지 않아 KRX 직접 조회로 폴백할 수 없습니다."
-    )
+    print("⚠️ KRX_ID/KRX_PW 환경 변수가 설정되지 않아 fdr.StockListing 캐시로 폴백합니다.")
+    return False
 
-  print("🔐 KRX 정보데이터시스템 지연 로그인 진행 중...")
-  if not krx_auth.login_krx(krx_id, krx_pw):
-    raise RuntimeError("KRX 로그인에 실패했습니다. 아이디와 비밀번호를 확인하세요.")
+  try:
+    print("🔐 KRX 정보데이터시스템 로그인 진행 중...")
+    if not krx_auth.login_krx(krx_id, krx_pw):
+      print("⚠️ KRX 로그인에 실패했습니다. fdr.StockListing 캐시로 폴백합니다.")
+      return False
+  except Exception as e:
+    print(f"⚠️ KRX 로그인 중 오류 발생 ({e}), fdr.StockListing 캐시로 폴백합니다.")
+    return False
 
   _krx_logged_in = True
   print("✅ KRX 로그인 성공! 세션 쿠키가 확보되었습니다.")
+  return True
 
 
 def fetch_krx_listing(market: str):
-  """KRX 종목 리스트를 캐시 우선으로 조회하고, 실패 시 KRX 직접 조회로 폴백합니다.
+  """KRX 종목 리스트를 KRX 직접 조회 우선으로 가져오고, 실패 시 캐시로 폴백합니다.
 
-  1. 기본 경로인 fdr.StockListing(market) (fdr_krx_data_cache)을 먼저 조회합니다.
-  2. 캐시 미반영(HTTP 404) 등으로 실패하면 지연 로그인 후
-     KrxMarcapListing / KrxStockListing으로 KRX에서 직접 조회합니다.
+  1. KRX_ID/KRX_PW가 설정된 경우 최초 1회 로그인 후 KrxMarcapListing / KrxStockListing으로
+     KRX 실시간 데이터를 직접 조회합니다. (fdr_krx_data_cache의 404 및 장전 빈 스냅샷 방지)
+  2. 직접 조회가 불가능하거나 실패하면 fdr.StockListing(market) 캐시로 폴백하되,
+     Marcap/Close 유효성 검증을 통과한 데이터만 반환합니다.
   """
   market_upper = market.upper()
+  is_marcap = market_upper in _MARCAP_MARKETS
+  is_desc = market_upper in _DESC_MARKETS
 
-  try:
-    df = fdr.StockListing(market_upper)
-    return _normalize_listing_columns(df)
-  except Exception as cache_err:
-    if market_upper not in _MARCAP_MARKETS and market_upper not in _DESC_MARKETS:
-      raise
+  if (is_marcap or is_desc) and _ensure_krx_login():
+    try:
+      from FinanceDataReader.krx.listing import KrxMarcapListing, KrxStockListing
 
-    print(
-        f"⚠️ fdr.StockListing('{market_upper}') 캐시 조회 실패 ({cache_err}), "
-        "KRX 직접 조회로 폴백합니다."
-    )
-    _ensure_krx_login()
+      if is_marcap:
+        df = KrxMarcapListing(market_upper).read()
+        df = _normalize_listing_columns(df)
+        _validate_marcap_listing(df, market_upper)
+        return df
 
-    from FinanceDataReader.krx.listing import KrxMarcapListing, KrxStockListing
+      df = KrxStockListing(market_upper).read()
+      if df is None or df.empty:
+        raise ValueError(f"{market_upper} 종목 설명 리스트가 비어 있습니다.")
+      return df
+    except Exception as direct_err:
+      print(
+          f"⚠️ KRX 직접 조회 실패 ({market_upper}: {direct_err}), "
+          "fdr.StockListing 캐시로 폴백합니다."
+      )
 
-    if market_upper in _MARCAP_MARKETS:
-      df = KrxMarcapListing(market_upper).read()
-      return _normalize_listing_columns(df)
-
-    return KrxStockListing(market_upper).read()
+  df = fdr.StockListing(market_upper)
+  df = _normalize_listing_columns(df)
+  if is_marcap:
+    _validate_marcap_listing(df, market_upper)
+  return df

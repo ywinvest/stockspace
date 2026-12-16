@@ -98,7 +98,7 @@ def process_stock(row, start_date):
 def main():
   start_time = time.time()
 
-  # .env 로드 (KRX 로그인은 캐시 조회 실패 시 지연 수행)
+  # .env 로드 (KRX 로그인은 krx_listing 조회 시 최초 1회 수행)
   load_dotenv()
 
   print("0. 시장 지수 및 시스템 신호 산출 중...")

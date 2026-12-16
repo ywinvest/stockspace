@@ -33,7 +33,7 @@ DATASOURCE_NAME = "krx_daily_adjusted_stocks"
 
 
 def get_active_tickers() -> list[str]:
-    """Fetch active KRX tickers (excluding KONEX) via cache-first listing with lazy KRX direct fallback."""
+    """Fetch active KRX tickers (excluding KONEX) via direct KRX listing with validated cache fallback."""
     print("📥 Fetching active KRX tickers (excluding KONEX)...", flush=True)
     df = krx_listing.fetch_krx_listing("KRX")
     df = df[df["Market"] != "KONEX"]
