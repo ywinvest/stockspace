@@ -26,10 +26,10 @@
                 <div class="flex items-center gap-2 flex-wrap">
                     <h2 class="text-xl font-bold tracking-tight" x-text="stockData.name || '-'"></h2>
                     <template x-if="stockData.is_all_time_high === 'true'">
-                        <span class="badge badge-sm badge-error badge-soft font-bold">역사적신고가</span>
+                        <span class="badge badge-sm badge-error badge-soft font-bold font-mono tracking-tight" title="역사적 신고가">ATH</span>
                     </template>
                     <template x-if="stockData.is_all_time_high !== 'true' && stockData.is_52w_high === 'true'">
-                        <span class="badge badge-sm badge-warning badge-soft font-bold">52주신고가</span>
+                        <span class="badge badge-sm badge-warning badge-soft font-bold font-mono tracking-tight" title="52주 신고가">52WH</span>
                     </template>
                 </div>
                 <div class="text-xs font-mono text-base-content/60" x-text="(stockData.code || '-') + ' • ' + (stockData.market || '-')"></div>

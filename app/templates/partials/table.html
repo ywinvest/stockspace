@@ -62,9 +62,9 @@
             <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-bold text-base-content text-[15px] tracking-tight">{{ stock.name }}</span>
                 {% if stock.is_all_time_high %}
-                <span class="badge badge-xs badge-error badge-soft font-bold tracking-tight">역사적신고가</span>
+                <span class="badge badge-xs badge-error badge-soft font-bold font-mono tracking-tight" title="역사적 신고가">ATH</span>
                 {% elif stock.is_52w_high %}
-                <span class="badge badge-xs badge-warning badge-soft font-bold tracking-tight">52주신고가</span>
+                <span class="badge badge-xs badge-warning badge-soft font-bold font-mono tracking-tight" title="52주 신고가">52WH</span>
                 {% endif %}
             </div>
             <div class="text-xs text-base-content/60 font-mono mt-0.5">{{ stock.code }}</div>

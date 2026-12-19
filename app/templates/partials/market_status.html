@@ -26,7 +26,7 @@
             </div>
         </div>
 
-        <div class="relative z-10 grid grid-cols-2 gap-3 md:gap-6 items-center flex-1 w-full">
+        <div class="relative z-10 grid grid-cols-2 lg:grid-cols-[2fr_3fr] gap-3 md:gap-6 items-center flex-1 w-full">
             <!-- Left: Signal Gauge ONLY -->
             <div class="flex flex-col items-center justify-center border-r border-base-300 pr-2 md:pr-4 h-full relative">
                 <!-- SVG Gauge Meter -->
@@ -75,14 +75,16 @@
                         <!-- Top accent line -->
                         <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-red-500 via-orange-500 to-red-500"></div>
                         
+                        <!-- Breakout Badge -->
+                        {% if top_stock.is_all_time_high %}
+                        <span class="badge badge-xs badge-error badge-soft font-bold font-mono tracking-tight" title="역사적 신고가">ATH</span>
+                        {% elif top_stock.is_52w_high %}
+                        <span class="badge badge-xs badge-warning badge-soft font-bold font-mono tracking-tight" title="52주 신고가">52WH</span>
+                        {% endif %}
+
                         <!-- Name -->
-                        <div class="flex items-center justify-center gap-1.5 w-full mb-0.5 px-1 min-w-0">
+                        <div class="flex items-center justify-center w-full px-1 min-w-0">
                             <span class="text-lg sm:text-2xl md:text-3xl font-bold text-base-content truncate tracking-tight leading-tight">{{ top_stock.name }}</span>
-                            {% if top_stock.is_all_time_high %}
-                            <span class="badge badge-xs badge-error badge-soft font-bold shrink-0">역사적신고가</span>
-                            {% elif top_stock.is_52w_high %}
-                            <span class="badge badge-xs badge-warning badge-soft font-bold shrink-0">52주신고가</span>
-                            {% endif %}
                         </div>
                         
                         <!-- Price and Ratio -->
@@ -124,9 +126,9 @@
                                     <div class="text-[11px] md:text-sm font-bold text-base-content flex items-center gap-1.5 min-w-0 leading-none">
                                         <span class="truncate">{{ stock.name }}</span>
                                         {% if stock.is_all_time_high %}
-                                        <span class="badge badge-xs badge-error badge-soft font-bold shrink-0">역사적신고가</span>
+                                        <span class="badge badge-xs badge-error badge-soft font-bold font-mono tracking-tight shrink-0" title="역사적 신고가">ATH</span>
                                         {% elif stock.is_52w_high %}
-                                        <span class="badge badge-xs badge-warning badge-soft font-bold shrink-0">52주신고가</span>
+                                        <span class="badge badge-xs badge-warning badge-soft font-bold font-mono tracking-tight shrink-0" title="52주 신고가">52WH</span>
                                         {% endif %}
                                     </div>
                                 </div>
@@ -174,7 +176,7 @@
             </div>
         </div>
 
-        <div class="relative z-10 grid grid-cols-2 gap-3 md:gap-6 items-center flex-1 w-full">
+        <div class="relative z-10 grid grid-cols-2 lg:grid-cols-[2fr_3fr] gap-3 md:gap-6 items-center flex-1 w-full">
             <!-- Left: Signal Gauge ONLY -->
             <div class="flex flex-col items-center justify-center border-r border-base-300 pr-2 md:pr-4 h-full relative">
                 <!-- SVG Gauge Meter -->
@@ -223,14 +225,16 @@
                         <!-- Top accent line -->
                         <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-red-500 via-orange-500 to-red-500"></div>
                         
+                        <!-- Breakout Badge -->
+                        {% if top_stock.is_all_time_high %}
+                        <span class="badge badge-xs badge-error badge-soft font-bold font-mono tracking-tight" title="역사적 신고가">ATH</span>
+                        {% elif top_stock.is_52w_high %}
+                        <span class="badge badge-xs badge-warning badge-soft font-bold font-mono tracking-tight" title="52주 신고가">52WH</span>
+                        {% endif %}
+
                         <!-- Name -->
-                        <div class="flex items-center justify-center gap-1.5 w-full mb-0.5 px-1 min-w-0">
+                        <div class="flex items-center justify-center w-full px-1 min-w-0">
                             <span class="text-lg sm:text-2xl md:text-3xl font-bold text-base-content truncate tracking-tight leading-tight">{{ top_stock.name }}</span>
-                            {% if top_stock.is_all_time_high %}
-                            <span class="badge badge-xs badge-error badge-soft font-bold shrink-0">역사적신고가</span>
-                            {% elif top_stock.is_52w_high %}
-                            <span class="badge badge-xs badge-warning badge-soft font-bold shrink-0">52주신고가</span>
-                            {% endif %}
                         </div>
                         
                         <!-- Price and Ratio -->
@@ -272,9 +276,9 @@
                                     <div class="text-[11px] md:text-sm font-bold text-base-content flex items-center gap-1.5 min-w-0 leading-none">
                                         <span class="truncate">{{ stock.name }}</span>
                                         {% if stock.is_all_time_high %}
-                                        <span class="badge badge-xs badge-error badge-soft font-bold shrink-0">역사적신고가</span>
+                                        <span class="badge badge-xs badge-error badge-soft font-bold font-mono tracking-tight shrink-0" title="역사적 신고가">ATH</span>
                                         {% elif stock.is_52w_high %}
-                                        <span class="badge badge-xs badge-warning badge-soft font-bold shrink-0">52주신고가</span>
+                                        <span class="badge badge-xs badge-warning badge-soft font-bold font-mono tracking-tight shrink-0" title="52주 신고가">52WH</span>
                                         {% endif %}
                                     </div>
                                 </div>
