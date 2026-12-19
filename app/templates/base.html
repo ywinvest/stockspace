@@ -18,6 +18,11 @@
             } else {
                 document.documentElement.setAttribute('data-theme', 'light');
             }
+            const swipeDir = sessionStorage.getItem('swipeNavDir');
+            if (swipeDir === 'left' || swipeDir === 'right') {
+                document.documentElement.dataset.swipeDir = swipeDir;
+                sessionStorage.removeItem('swipeNavDir');
+            }
         } catch (_) {}
     </script>
     <!-- DaisyUI CSS -->
@@ -56,12 +61,53 @@
             pointer-events: auto;
             transition: none;
         }
+
+        /* Cross-Document View Transitions for Mobile Swipe Navigation */
+        @view-transition {
+            navigation: auto;
+        }
+
+        .site-navbar {
+            view-transition-name: site-navbar;
+        }
+
+        .mobile-dock {
+            view-transition-name: mobile-dock;
+        }
+
+        @keyframes swipe-out-left {
+            to { transform: translateX(-28%); opacity: 0.2; }
+        }
+        @keyframes swipe-in-right {
+            from { transform: translateX(100%); }
+        }
+        @keyframes swipe-out-right {
+            to { transform: translateX(28%); opacity: 0.2; }
+        }
+        @keyframes swipe-in-left {
+            from { transform: translateX(-100%); }
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            html[data-swipe-dir="left"]::view-transition-old(root) {
+                animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both swipe-out-left;
+            }
+            html[data-swipe-dir="left"]::view-transition-new(root) {
+                animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both swipe-in-right;
+            }
+            html[data-swipe-dir="right"]::view-transition-old(root) {
+                animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both swipe-out-right;
+            }
+            html[data-swipe-dir="right"]::view-transition-new(root) {
+                animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both swipe-in-left;
+            }
+        }
     </style>
     <link rel="icon" type="image/png" href="/static/stockspace_logo_transparent.png">
 </head>
 <body class="bg-base-200 text-base-content min-h-screen pb-20 md:pb-0 relative">
     <!-- Navbar -->
-    <div class="navbar bg-base-100 shadow-sm sticky top-0 z-50">
+    <div class="navbar site-navbar bg-base-100 shadow-sm sticky top-0 z-50">
         <div class="navbar-start">
             <a href="/" class="btn btn-ghost text-xl gap-2">
                 <img src="/static/stockspace_logo_transparent.png" alt="Stockspace Logo" class="h-8 w-8 drop-shadow-md transform transition-transform hover:scale-105">
@@ -113,7 +159,7 @@
 {% block content %}{% endblock %}
 
     <!-- Mobile Bottom Navigation Bar -->
-    <div class="dock md:hidden z-50 bg-base-100/80 backdrop-blur-xl border-t border-base-200" style="padding-bottom: env(safe-area-inset-bottom);">
+    <div class="dock mobile-dock md:hidden z-50 bg-base-100/80 backdrop-blur-xl border-t border-base-200" style="padding-bottom: env(safe-area-inset-bottom);">
         <a href="/market" class="{% if '/market' in request.url.path %}dock-active text-info{% endif %}">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
@@ -127,5 +173,129 @@
             <span class="dock-label text-[10px]">종목</span>
         </a>
     </div>
+
+    <!-- Mobile Horizontal Swipe Navigation (/market <-> /stock/rs) -->
+    <script>
+        (() => {
+            const MOBILE_MAX_WIDTH = 768;
+            const EDGE_GUARD_PX = 24;
+            const MIN_SWIPE_X = 70;
+            const MAX_SWIPE_MS = 600;
+            const DIRECTION_RATIO = 1.5;
+
+            const ROUTES = [
+                { match: (p) => p.startsWith('/market'), href: '/market' },
+                { match: (p) => p.startsWith('/stock'), href: '/stock/rs' }
+            ];
+
+            // Clear swipe direction attribute after incoming transition completes
+            if (document.documentElement.dataset.swipeDir) {
+                const clearSwipeDir = () => {
+                    delete document.documentElement.dataset.swipeDir;
+                };
+                if ('onpagereveal' in window) {
+                    window.addEventListener('pagereveal', (event) => {
+                        if (event.viewTransition) {
+                            event.viewTransition.finished.finally(clearSwipeDir);
+                        } else {
+                            clearSwipeDir();
+                        }
+                    }, { once: true });
+                } else {
+                    setTimeout(clearSwipeDir, 400);
+                }
+            }
+
+            let startX = 0;
+            let startY = 0;
+            let startTime = 0;
+            let tracking = false;
+
+            function getCurrentRouteIndex() {
+                const path = window.location.pathname;
+                return ROUTES.findIndex((r) => r.match(path));
+            }
+
+            function shouldIgnoreTarget(target) {
+                if (!(target instanceof Element)) return true;
+                if (target.closest('input, textarea, select, [contenteditable], .drawer-side, .dropdown-content')) {
+                    return true;
+                }
+                let el = target;
+                while (el && el !== document.body) {
+                    const style = window.getComputedStyle(el);
+                    if (
+                        (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+                        el.scrollWidth > el.clientWidth + 1
+                    ) {
+                        return true;
+                    }
+                    el = el.parentElement;
+                }
+                return false;
+            }
+
+            document.addEventListener('touchstart', (e) => {
+                tracking = false;
+                if (window.innerWidth >= MOBILE_MAX_WIDTH) return;
+                if (e.touches.length !== 1) return;
+                if (getCurrentRouteIndex() === -1) return;
+
+                const drawerToggle = document.getElementById('stock-detail-drawer');
+                if (drawerToggle && drawerToggle.checked) return;
+
+                const touch = e.touches[0];
+                if (touch.clientX < EDGE_GUARD_PX || touch.clientX > window.innerWidth - EDGE_GUARD_PX) {
+                    return;
+                }
+                if (shouldIgnoreTarget(e.target)) return;
+
+                startX = touch.clientX;
+                startY = touch.clientY;
+                startTime = Date.now();
+                tracking = true;
+            }, { passive: true });
+
+            document.addEventListener('touchcancel', () => {
+                tracking = false;
+            }, { passive: true });
+
+            document.addEventListener('touchend', (e) => {
+                if (!tracking) return;
+                tracking = false;
+
+                if (e.changedTouches.length !== 1) return;
+                const touch = e.changedTouches[0];
+                const dx = touch.clientX - startX;
+                const dy = touch.clientY - startY;
+                const dt = Date.now() - startTime;
+
+                if (dt > MAX_SWIPE_MS) return;
+                if (Math.abs(dx) < MIN_SWIPE_X) return;
+                if (Math.abs(dx) <= Math.abs(dy) * DIRECTION_RATIO) return;
+
+                const currentIdx = getCurrentRouteIndex();
+                if (currentIdx === -1) return;
+
+                let targetIdx = -1;
+                let dir = '';
+                if (dx < 0 && currentIdx < ROUTES.length - 1) {
+                    targetIdx = currentIdx + 1;
+                    dir = 'left';
+                } else if (dx > 0 && currentIdx > 0) {
+                    targetIdx = currentIdx - 1;
+                    dir = 'right';
+                }
+
+                if (targetIdx !== -1) {
+                    try {
+                        sessionStorage.setItem('swipeNavDir', dir);
+                    } catch (_) {}
+                    document.documentElement.dataset.swipeDir = dir;
+                    window.location.href = ROUTES[targetIdx].href;
+                }
+            }, { passive: true });
+        })();
+    </script>
 </body>
 </html>
