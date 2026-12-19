@@ -18,6 +18,18 @@ def _normalize_listing_columns(df):
   return df
 
 
+def _apply_fdr_workarounds(df):
+  """FinanceDataReader 업스트림 버그 우회.
+
+  WORKAROUND(FinanceDataReader): KrxMarcapListing.read()의 numeric_cols에서
+  TDD_CLSPRC(Close)가 누락되어 문자열(object)로 반환되는 버그를 우회합니다.
+  업스트림 PR 반영 및 릴리즈 후 이 함수 호출을 제거할 수 있습니다.
+  """
+  if "Close" in df.columns and not pd.api.types.is_numeric_dtype(df["Close"]):
+    df["Close"] = pd.to_numeric(df["Close"].replace(",", "", regex=True), errors="coerce")
+  return df
+
+
 def _validate_marcap_listing(df, market: str) -> None:
   """장전 빈 스냅샷(Marcap/Close가 모두 NaN 또는 비숫자) 여부를 검증합니다."""
   if df is None or df.empty:
@@ -80,6 +92,7 @@ def fetch_krx_listing(market: str):
       if is_marcap:
         df = KrxMarcapListing(market_upper).read()
         df = _normalize_listing_columns(df)
+        df = _apply_fdr_workarounds(df)
         _validate_marcap_listing(df, market_upper)
         return df
 
@@ -96,5 +109,6 @@ def fetch_krx_listing(market: str):
   df = fdr.StockListing(market_upper)
   df = _normalize_listing_columns(df)
   if is_marcap:
+    df = _apply_fdr_workarounds(df)
     _validate_marcap_listing(df, market_upper)
   return df
