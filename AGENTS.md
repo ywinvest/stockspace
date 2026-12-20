@@ -69,8 +69,7 @@ stockspace/
 │   └── static/                      # Static assets
 ├── tinybird/                        # Tinybird Python SDK (client.py, datasources/, pipes/)
 ├── scripts/                         # Standalone KRX data ingestion, backfilling & quant scripts
-├── openspec/                        # Spec-Driven Development (specs/ truth, changes/ active proposals, config.yaml)
-├── tasks/                           # Historical Product Requirements Documents (legacy prd-*.md)
+├── openspec/                        # Spec-Driven Development (specs/ truth, changes/ active & archived proposals)
 └── .github/workflows/               # Scheduled GitHub Actions for daily ingestion & trading bots
 ```
 
@@ -152,10 +151,10 @@ python scripts/ingest_daily_krx_adjusted_stocks.py
 
 ### Spec-Driven Development (OpenSpec)
 - **Primary Workflow (`openspec/`)**: Feature planning, specification, and implementation follow **OpenSpec** (`openspec/config.yaml`):
-  - **`openspec/specs/`**: Canonical Single Source of Truth for current system capabilities, financial indicator formulas, data contracts, and UI behavior.
+  - **`openspec/specs/`**: Canonical Single Source of Truth for current system capabilities (`krx-data-and-indicators`, `market-dashboard`, `rs-dashboard`, `rs-stock-drawer`, `woo-trading-strategies`).
   - **`openspec/changes/<change-name>/`**: Active change proposals (`proposal.md`, delta `specs/`, `design.md`, `tasks.md`).
+  - **`openspec/changes/archive/`**: Completed and archived changes.
   - Standard flow: Explore (`openspec-explore`, optional) → Propose (`openspec-propose`) → Apply (`openspec-apply-change`, checking off `tasks.md`) → Archive (`openspec-archive-change`, merging delta specs into `openspec/specs/`).
-- **Historical PRDs (`tasks/prd-*.md`)**: Prior features were documented in `tasks/prd-*.md`. Refer to `tasks/` for historical context when a capability has not yet been captured in `openspec/specs/`, and author new changes under `openspec/changes/`.
 
 ### Verification & Testing
 - Verify web UI changes by running the local server and inspecting both desktop and mobile viewports (or using Playwright via the `webapp-testing` skill).
@@ -185,6 +184,5 @@ When working on specific technical domains in this repository, read the correspo
 | ClickHouse SQL & schema optimization | `.agents/skills/clickhouse-best-practices/SKILL.md` |
 | Supabase & PostgreSQL schema/query optimization | `.agents/skills/supabase/SKILL.md`, `.agents/skills/supabase-postgres-best-practices/SKILL.md` |
 | Spec-Driven Development (OpenSpec explore, propose, apply, sync, archive) | `.agents/skills/openspec/SKILL.md`, `.agents/skills/openspec-propose/SKILL.md`, `.agents/skills/openspec-apply-change/SKILL.md`, `.agents/skills/openspec-archive-change/SKILL.md` |
-| Legacy PRD authoring & task tracking (`tasks/prd-*.md`) | `.agents/skills/prd/SKILL.md` |
 | Playwright browser verification & E2E testing | `.agents/skills/webapp-testing/SKILL.md` |
 | Git branches, commits, and PR creation | `.agents/skills/conventional-branch/SKILL.md`, `.agents/skills/conventional-commit/SKILL.md`, `.agents/skills/pr-creator/SKILL.md` |
