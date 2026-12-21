@@ -1,0 +1,55 @@
+# rs-dashboard Specification
+
+## Purpose
+
+전 종목의 수정주가 기반 상대강도(RS) 순위와 돌파 상태(`ATH`/`52WH`)를 날짜별로 조회하고, 브라우저 메모리 상에서 검색·패싯 필터링·컬럼 정렬·무한 스크롤로 즉시 탐색하는 RS 대시보드 동작을 정의합니다.
+
+## Requirements
+
+### Requirement: RS Dashboard Routing, Lazy Loading, and Caching
+시스템은 `/rs` 및 `/stock` 접근을 정규 경로 `/stock/rs`로 리다이렉트해야 하며(SHALL), 페이지 셸(`/stock/rs`)과 HTMX 테이블 파셜(`/api/stock/rs-table`)에 차등 엣지 캐싱을 적용해야 한다(MUST).
+
+#### Scenario: Legacy route redirect preserving date query
+- **WHEN** 사용자가 `/rs` 또는 `/stock`(선택적 `?date=YYYY-MM-DD` 포함)으로 접속한다
+- **THEN** 시스템은 동일한 `date` 쿼리 파라미터를 유지한 채 `/stock/rs`로 HTTP 307 리다이렉트한다
+
+#### Scenario: Asynchronous HTMX table loading and cache headers
+- **WHEN** `/stock/rs` 페이지가 로드되어 `GET /api/stock/rs-table`을 호출한다
+- **THEN** 페이지 셸은 `s-maxage=3600`, 테이블 파셜은 `Cache-Control: public, s-maxage=43200, stale-while-revalidate=86400` 헤더와 함께 스팩·우선주가 제외된 종목 행 목록을 반환한다
+
+### Requirement: Trade Date Selection and Effective Date Sync
+시스템은 `date` 파라미터 미지정 시 데이터가 존재하는 최신 거래일을 자동 조회해 날짜 입력기와 동기화하고, 날짜 변경 시 부분 갱신과 URL 히스토리 업데이트를 수행해야 한다(SHALL).
+
+#### Scenario: Default latest trading date synchronization
+- **WHEN** 사용자가 `date` 쿼리 없이 `/stock/rs`에 진입하여 테이블 파셜이 스왑된다
+- **THEN** 날짜 선택기(`input[name="date"]`)의 값이 실제 렌더링된 최신 영업일(`actual-rendered-date`)로 자동 동기화된다
+
+#### Scenario: User selects a specific historical date
+- **WHEN** 사용자가 날짜 선택기에서 특정 날짜(`YYYY-MM-DD`)를 변경한다
+- **THEN** HTMX가 `/api/stock/rs-table?date=YYYY-MM-DD`로 테이블 영역만 교체하고 브라우저 URL을 갱신하며, 해당일 데이터가 없으면 `"데이터가 없습니다."` 빈 상태를 표시한다
+
+### Requirement: Responsive RS Table Columns and Unified Breakout Badges
+시스템은 데스크톱에서 12개 지표 컬럼을, 모바일(`768px` 미만)에서 핵심 3개 컬럼(`종목명`, `등락률(%)`, `RS`)을 표시하고, 종목명 옆에 배타적 우선순위의 신고가 배지(`ATH` > `52WH`)를 렌더링해야 한다(SHALL).
+
+#### Scenario: Exclusive ATH and 52WH badge priority
+- **WHEN** 종목의 `is_all_time_high`가 참이다
+- **THEN** 종목명 옆에 `ATH` 배지만 표시하고 `52WH` 배지는 중복 표시하지 않으며, `is_all_time_high`가 거짓이고 `is_52w_high`가 참일 때만 `52WH` 배지를 표시한다
+
+#### Scenario: Mobile compact 3-column table layout
+- **WHEN** 화면 너비 `768px` 미만 모바일 기기에서 RS 테이블을 조회한다
+- **THEN** `종목명`(코드 및 돌파 배지 포함), `등락률(%)`, `RS` 3개 컬럼만 표시되고 나머지 9개 보조 컬럼은 숨김 처리된다
+
+### Requirement: Client-Side Tokenized Search, Facet Filtering, Sorting, and Infinite Scroll
+시스템은 로드된 전체 종목 행에 대해 서버 재요청 없이 토큰화 검색창(종목명·코드)과 패싯 필터(`시장`, `시가총액`, `신고가`), 12개 컬럼 정렬, 50개 단위 무한 스크롤을 제공해야 한다(SHALL).
+
+#### Scenario: Default 200B KRW market cap filter on load
+- **WHEN** 사용자가 `/stock/rs` 대시보드를 처음 로드한다
+- **THEN** 기본적으로 `시가총액: 2천억 이상`(`marcap >= 200,000,000,000`) 필터 칩이 검색창 내 활성 토큰으로 적용되고 필터링된 종목 수가 실시간 표시된다
+
+#### Scenario: New-high facet filtering for 52WH and ATH
+- **WHEN** 사용자가 `신고가` 필터에서 `52주 신고가 (52WH)` 또는 `역사적 신고가 (ATH)`를 선택한다
+- **THEN** `52w` 선택 시 `is_52w_high` 또는 `is_all_time_high` 달성 종목을 모두 표시하고, `all_time` 선택 시 `is_all_time_high` 달성 종목만 즉시 필터링한다
+
+#### Scenario: Column header sort toggle and 50-row infinite scroll
+- **WHEN** 사용자가 테이블 컬럼 헤더를 클릭하거나 테이블 하단으로 스크롤한다
+- **THEN** 클릭한 컬럼 기준으로 오름차순/내림차순(`▲`/`▼`, 결측치는 하단 배치) 즉시 재정렬되며 화면에는 `50`개 행 단위로 점진적 렌더링된다

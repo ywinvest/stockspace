@@ -1,0 +1,55 @@
+# Spec Delta
+
+## Purpose
+
+한국 주식 시장(KOSPI, KOSDAQ)의 일일 추세 건강도 신호(양호·주의·경고)와 시장별 상대강도(RS) 상위 주도주를 한눈에 파악하고 종목 화면으로 즉시 전환할 수 있는 하향식(Top-down) 시장 대시보드 동작을 정의합니다.
+
+## ADDED Requirements
+
+### Requirement: Market Dashboard Routing and Edge Caching
+시스템은 루트 경로(`/`) 요청을 `/market`으로 리다이렉트해야 하며(SHALL), 시장 대시보드 앱 셸(`/market`)과 HTMX 상태 파셜(`/api/market-status`) 응답에 엣지 캐싱 헤더를 적용해야 한다(MUST).
+
+#### Scenario: Root path redirect to market dashboard
+- **WHEN** 사용자가 `GET /` 경로로 접속한다
+- **THEN** 시스템은 `GET /market`으로 HTTP 307 리다이렉트 응답을 반환한다
+
+#### Scenario: Market shell and HTMX partial edge caching
+- **WHEN** 클라이언트가 `GET /market` 또는 `GET /api/market-status`를 요청한다
+- **THEN** 시스템은 `Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400` 헤더와 함께 렌더링된 HTML을 반환한다
+
+### Requirement: Market Trend Signal Classification
+시스템은 KOSPI와 KOSDAQ 각각의 최신 일봉 지표(`close`, `ma5`, `ma20`, `adx`=`adx14`, `di`=`+DI > -DI`)를 기준으로 시장 신호를 `green`(양호🟢), `yellow`(주의🟡), `red`(경고🔴) 중 하나로 분류하고 직전 거래일 대비 유지·전환 상태를 산출해야 한다(SHALL).
+
+#### Scenario: Green market signal
+- **WHEN** 지수의 `close > ma20`, `di == True`, `adx >= 25`, 그리고 `close > ma5` 조건이 모두 충족된다
+- **THEN** 시스템은 시장 신호를 `green`(`양호🟢`)으로 판정한다
+
+#### Scenario: Yellow market signal
+- **WHEN** 지수의 `close > ma20`, `di == True`, `adx >= 20` 조건을 충족하면서 `20 <= adx < 25` 이거나 `close <= ma5`이다
+- **THEN** 시스템은 시장 신호를 `yellow`(`주의🟡`)로 판정한다
+
+#### Scenario: Red market signal or insufficient data fallback
+- **WHEN** `close <= ma20`, `adx < 20`, 또는 `di == False` 중 하나라도 해당하거나 조회된 지수 이력이 2거래일 미만이다
+- **THEN** 시스템은 시장 신호를 `red`(`경고🔴`, 데이터 부족 시 오류 상태 포함)로 판정한다
+
+#### Scenario: Signal persistence and transition message
+- **WHEN** 당일 신호와 직전 거래일 신호를 비교한다
+- **THEN** 동일하면 `"{당일신호} 유지"`, 다르면 `"{전일신호} ➡ {당일신호} 전환"` 상태 메시지를 생성한다
+
+### Requirement: Market RS Top 5 and Top Gainer Display
+시스템은 최신 RS 기준일의 KOSPI 및 KOSDAQ 보통주 중 시가총액 2,000억 원 이상(`marcap >= 200000000000`)이며 스팩·비보통주를 제외한 상위 5개 RS 종목을 조회하고, 당일 등락률(`changes_ratio`)이 가장 높은 1종목을 대표 주도주로 강조 표시해야 한다(SHALL).
+
+#### Scenario: Desktop RS Top 5 list and breakout badges
+- **WHEN** 데스크톱(`lg` 이상) 뷰포트에서 시장 상태 카드가 렌더링된다
+- **THEN** 시장별로 `rs`, `rs_1m`, `rs_3m`, `rs_6m`, `rs_12m` 내림차순 상위 5개 종목의 RS 배지, 종목명, 돌파 배지(`ATH` 우선, 아니면 `52WH`), 등락률이 표시된다
+
+#### Scenario: Mobile single top-gainer highlight
+- **WHEN** 모바일(`lg` 미만) 뷰포트에서 시장 상태 카드가 렌더링된다
+- **THEN** 각 시장의 RS Top 5 중 당일 `changes_ratio`가 가장 높은 `is_top_gainer` 종목 1개만 종가·등락률·돌파 배지와 함께 강조 표시된다
+
+### Requirement: Global Navigation and Mobile Swipe View Transitions
+시스템은 데스크톱 상단 네비게이션 바와 모바일 하단 도크에서 `시장`(`/` → `/market`) 및 `종목`(`/stock/rs`) 이동을 지원하고, 모바일 뷰포트(`768px` 미만)에서 좌우 수평 스와이프 제스처와 View Transitions 애니메이션을 통한 화면 전환을 제공해야 한다(SHALL).
+
+#### Scenario: Mobile swipe transition between Market and Stock RS pages
+- **WHEN** 모바일 뷰포트(`innerWidth < 768`)에서 드로어가 닫힌 상태로 좌우 엣지(`24px`) 및 가로 스크롤/입력 요소를 제외한 영역을 `600ms` 이내에 수평 `70px` 이상(`|dx| > |dy| * 1.5`) 스와이프한다
+- **THEN** `/market`에서 좌측 스와이프 시 `/stock/rs`로, `/stock/*`에서 우측 스와이프 시 `/market`으로 고정 네비게이션 레이어를 유지한 채 View Transitions 슬라이드 전환이 수행된다
