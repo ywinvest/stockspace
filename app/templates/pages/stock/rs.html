@@ -30,11 +30,11 @@
                 {% set date_hx_indicator = '#loading' %}
                 {% include 'partials/stock/_subnav.html' %}
 
-        <div class="card bg-base-100 border border-base-200 rounded-xl shadow-2xl relative min-h-[300px] !overflow-visible">
+        <div class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-base-200 rounded-none md:rounded-xl shadow-none md:shadow-2xl relative min-h-[300px] !overflow-visible">
             
             <!-- Sticky Header Block -->
-            <div id="sticky-header-block" class="z-30 bg-base-100 rounded-t-xl shadow-sm transition-all" x-data="facetFilters()">
-                <div class="pt-4 sm:pt-6 pb-2 px-4 sm:px-6">
+            <div id="sticky-header-block" class="z-30 bg-base-100 rounded-none md:rounded-t-xl border-b border-base-200 md:border-b-0 shadow-sm transition-all" x-data="facetFilters()">
+                <div class="pt-3 sm:pt-5 md:pt-6 pb-2.5 md:pb-2 px-4 sm:px-6">
                     
 
                     
@@ -155,7 +155,7 @@
             <!-- Table and Loading Wrapper -->
             <div class="relative min-h-[200px] z-10">
                 <!-- Loading Indicator -->
-                <div id="loading" x-data @htmx:after-settle.window="$el.classList.remove('initial-loading')" class="htmx-indicator initial-loading absolute inset-0 z-30 flex flex-col items-center justify-start bg-base-100/80 backdrop-blur-sm rounded-b-xl">
+                <div id="loading" x-data @htmx:after-settle.window="$el.classList.remove('initial-loading')" class="htmx-indicator initial-loading absolute inset-0 z-30 flex flex-col items-center justify-start bg-base-100/80 backdrop-blur-sm md:rounded-b-xl">
                     <div class="sticky top-48 py-12">
                         <span class="loading loading-spinner loading-lg text-primary"></span>
                     </div>
