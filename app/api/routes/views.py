@@ -2,11 +2,12 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.api.deps import templates
+from app.crud.rs import get_latest_rs_date
 
 router = APIRouter(tags=["views"])
 
 PAGE_CACHE_HEADERS = {
-    "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400"
+    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"
 }
 
 
@@ -35,11 +36,12 @@ async def stock_index(date: str | None = None):
 
 
 @router.get("/stock/rs", response_class=HTMLResponse)
-async def stock_rs_dashboard(request: Request, date: str | None = None):
-    """종목 상대강도(RS) 대시보드 페이지 서빙"""
+def stock_rs_dashboard(request: Request, date: str | None = None):
+    """종목 상대강도(RS) 대시보드 페이지 서빙 (날짜별 캐시 키 분리를 위해 최신 거래일 주입)"""
+    resolved_date = date or get_latest_rs_date()
     return templates.TemplateResponse(
         request=request,
         name="pages/rs.html",
-        context={"date": date},
+        context={"date": resolved_date},
         headers=PAGE_CACHE_HEADERS,
     )

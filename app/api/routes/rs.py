@@ -6,9 +6,23 @@ from app.crud.rs import get_rs_table_data
 
 router = APIRouter(prefix="/api/stock", tags=["rs"])
 
-PARTIAL_CACHE_HEADERS = {
+DATED_PARTIAL_CACHE_HEADERS = {
     "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=86400"
 }
+LATEST_PARTIAL_CACHE_HEADERS = {
+    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"
+}
+NO_STORE_HEADERS = {
+    "Cache-Control": "no-store"
+}
+
+
+def _select_cache_headers(date: str | None, stocks: list[dict]) -> dict[str, str]:
+    if not stocks:
+        return NO_STORE_HEADERS
+    if date:
+        return DATED_PARTIAL_CACHE_HEADERS
+    return LATEST_PARTIAL_CACHE_HEADERS
 
 
 @router.get("/rs-table", response_class=HTMLResponse)
@@ -22,5 +36,5 @@ def get_rs_table(
         request=request,
         name="partials/table.html",
         context={"stocks": stocks},
-        headers=PARTIAL_CACHE_HEADERS,
+        headers=_select_cache_headers(date, stocks),
     )
