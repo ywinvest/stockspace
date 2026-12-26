@@ -9,9 +9,9 @@ if _PROJECT_ROOT not in sys.path:
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.api.main import api_router
 from app.core.config import STATIC_DIR
+from app.routes.main import router
 
 app = FastAPI(title="stockspace")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-app.include_router(api_router)
+app.include_router(router)

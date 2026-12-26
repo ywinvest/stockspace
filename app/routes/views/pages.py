@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.api.deps import templates
+from app.deps import templates
 from app.crud.rs import get_latest_rs_date
 
 router = APIRouter(tags=["views"], include_in_schema=False)
