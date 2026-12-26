@@ -8,6 +8,7 @@ latest_market_indices = define_endpoint(
         "params": {
             "market_name": p.string().optional("KOSPI").describe("Market to filter (e.g. KOSPI or KOSDAQ)"),
             "limit": p.int32().optional(2).describe("Number of latest trading days to return"),
+            "target_date": p.date().optional().describe("Optional max trading date (YYYY-MM-DD) to query up to"),
         },
         "nodes": [
             node(
@@ -32,6 +33,9 @@ latest_market_indices = define_endpoint(
                             di
                         FROM krx_daily_indices
                         WHERE market = {{String(market_name, 'KOSPI')}}
+                        {% if defined(target_date) %}
+                          AND date <= {{Date(target_date)}}
+                        {% end %}
                         ORDER BY date DESC
                         LIMIT {{Int32(limit, 2)}}
                     """,

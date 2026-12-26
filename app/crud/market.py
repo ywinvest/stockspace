@@ -8,13 +8,16 @@ SIGNAL_MAP = {
 }
 
 
-def get_market_status(market_name: str) -> dict:
-    """특정 시장(KOSPI/KOSDAQ)의 최신 지수 및 전일 대비 신호 변화를 계산합니다."""
+def get_market_status(market_name: str, date_str: str | None = None) -> dict:
+    """특정 시장(KOSPI/KOSDAQ)의 기준일(또는 최신) 지수 및 전일 대비 신호 변화를 계산합니다."""
     try:
-        res = tinybird.latest_market_indices.query({"market_name": market_name, "limit": 2})
+        params: dict = {"market_name": market_name, "limit": 2}
+        if date_str:
+            params["target_date"] = date_str
+        res = tinybird.latest_market_indices.query(params)
         data = res.get("data", [])
         if len(data) < 2:
-            return {"status_msg": "데이터 부족", "change": 0.0, "close": 0.0, "signal": "red", "signal_text": "오류"}
+            return {"status_msg": "데이터 부족", "change": 0.0, "close": 0.0, "signal": "red", "signal_text": "오류", "date": None}
 
         today_market = data[0]
         yesterday_market = data[1]
@@ -45,9 +48,10 @@ def get_market_status(market_name: str) -> dict:
             "close": today_market["close"],
             "signal": today_signal_raw,
             "signal_text": today_signal_text,
+            "date": today_market.get("date"),
         }
     except Exception as e:
-        return {"status_msg": f"오류: {e}", "change": 0.0, "close": 0.0, "signal": "red", "signal_text": "실패"}
+        return {"status_msg": f"오류: {e}", "change": 0.0, "close": 0.0, "signal": "red", "signal_text": "실패", "date": None}
 
 
 def format_market_cap(marcap: int | float | None) -> str:
@@ -61,28 +65,32 @@ def format_market_cap(marcap: int | float | None) -> str:
 
 def _fetch_market_top5_rs(latest_date: str, market_name: str) -> list[dict]:
     """특정 시장의 RS 상위 5개 종목을 조회하고 포맷팅합니다."""
+    from app.crud.stock import compute_breakout_metrics
+
     items: list[dict] = []
     try:
         res = tinybird.top_rs_stocks.query({"target_date": latest_date, "market_name": market_name})
         if res.get("data"):
             best_row = max(res["data"], key=lambda x: x["changes_ratio"])
             for row in res["data"]:
-                close = row.get("close") or 0
-                amount = row.get("amount") or 0
-                prev_high_52w = row.get("prev_high_52w") or 0
-                prev_high_all_time = row.get("prev_high_all_time") or 0
+                breakout = compute_breakout_metrics(
+                    close=row.get("close"),
+                    amount=row.get("amount"),
+                    prev_high_52w=row.get("prev_high_52w"),
+                    prev_high_all_time=row.get("prev_high_all_time"),
+                )
                 items.append({
                     "name": row["name"],
                     "code": row["code"],
-                    "close": close,
+                    "close": breakout["close"],
                     "changes_ratio": row["changes_ratio"],
                     "marcap_formatted": format_market_cap(row["marcap"]),
                     "amount_formatted": format_market_cap(row["amount"]),
                     "rs": row["rs"],
-                    "prev_high_52w": prev_high_52w,
-                    "prev_high_all_time": prev_high_all_time,
-                    "is_52w_high": bool(amount > 0 and prev_high_52w > 0 and close > prev_high_52w),
-                    "is_all_time_high": bool(amount > 0 and prev_high_all_time > 0 and close > prev_high_all_time),
+                    "prev_high_52w": breakout["prev_high_52w"],
+                    "prev_high_all_time": breakout["prev_high_all_time"],
+                    "is_52w_high": breakout["is_52w_high"],
+                    "is_all_time_high": breakout["is_all_time_high"],
                     "is_top_gainer": row == best_row,
                 })
     except Exception as e:
@@ -90,24 +98,20 @@ def _fetch_market_top5_rs(latest_date: str, market_name: str) -> list[dict]:
     return items
 
 
-def get_market_dashboard_data() -> dict:
+def get_market_dashboard_data(date_str: str | None = None) -> dict:
     """시장 대시보드(partials/market_status.html)에 필요한 전체 컨텍스트 데이터를 반환합니다."""
-    kospi = get_market_status("KOSPI")
-    kosdaq = get_market_status("KOSDAQ")
+    from app.crud.stock import get_latest_rs_date
 
-    latest_date_result = None
-    try:
-        date_res = tinybird.latest_rs_date.query()
-        if date_res.get("data") and len(date_res["data"]) > 0:
-            latest_date_result = date_res["data"][0]["date"]
-    except Exception as e:
-        print(f"Tinybird query failed for latest date: {e}")
+    kospi = get_market_status("KOSPI", date_str=date_str)
+    kosdaq = get_market_status("KOSDAQ", date_str=date_str)
 
-    if latest_date_result:
-        kospi_rs_top5_list = _fetch_market_top5_rs(latest_date_result, "KOSPI")
-        kosdaq_rs_top5_list = _fetch_market_top5_rs(latest_date_result, "KOSDAQ")
+    effective_date = kospi.get("date") or kosdaq.get("date") or date_str or get_latest_rs_date()
+
+    if effective_date:
+        kospi_rs_top5_list = _fetch_market_top5_rs(effective_date, "KOSPI")
+        kosdaq_rs_top5_list = _fetch_market_top5_rs(effective_date, "KOSDAQ")
     else:
-        latest_date_result = "2026-06-28 (Mock Data)"
+        effective_date = "2026-06-28 (Mock Data)"
         kospi_rs_top5_list = [
             {"name": "삼성전자", "code": "005930", "close": 84500, "changes_ratio": 2.5, "marcap_formatted": "500조", "amount_formatted": "1.5조", "rs": 98.5, "is_52w_high": True, "is_all_time_high": False, "is_top_gainer": False},
             {"name": "SK하이닉스", "code": "000660", "close": 235000, "changes_ratio": 5.2, "marcap_formatted": "120조", "amount_formatted": "2.1조", "rs": 97.2, "is_52w_high": True, "is_all_time_high": True, "is_top_gainer": True},
@@ -128,6 +132,6 @@ def get_market_dashboard_data() -> dict:
         "kosdaq": kosdaq,
         "kospi_rs_top5": kospi_rs_top5_list,
         "kosdaq_rs_top5": kosdaq_rs_top5_list,
-        "latest_date": latest_date_result,
+        "latest_date": effective_date,
     }
 

@@ -1,31 +1,12 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from app.crud.stock.rs import get_latest_rs_date, get_rs_table_data
+from app.crud.stock import get_latest_rs_date
+from app.crud.stock.rs import get_rs_table_data
 from app.deps import templates
+from app.routes.views._cache import PAGE_CACHE_HEADERS, select_partial_cache_headers
 
 router = APIRouter(tags=["stock-rs"], include_in_schema=False)
-
-PAGE_CACHE_HEADERS = {
-    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"
-}
-DATED_PARTIAL_CACHE_HEADERS = {
-    "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=86400"
-}
-LATEST_PARTIAL_CACHE_HEADERS = {
-    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"
-}
-NO_STORE_HEADERS = {
-    "Cache-Control": "no-store"
-}
-
-
-def _select_cache_headers(date: str | None, stocks: list[dict]) -> dict[str, str]:
-    if not stocks:
-        return NO_STORE_HEADERS
-    if date:
-        return DATED_PARTIAL_CACHE_HEADERS
-    return LATEST_PARTIAL_CACHE_HEADERS
 
 
 @router.get("/stock/rs", response_class=HTMLResponse)
@@ -51,5 +32,5 @@ def get_rs_table(
         request=request,
         name="partials/stock/rs_table.html",
         context={"stocks": stocks},
-        headers=_select_cache_headers(date, stocks),
+        headers=select_partial_cache_headers(date, has_data=bool(stocks)),
     )
