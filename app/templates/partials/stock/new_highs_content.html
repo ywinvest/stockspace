@@ -328,7 +328,7 @@
         <div class="card bg-base-100 border border-base-200 rounded-xl shadow-sm overflow-hidden" x-show="visibleCount > 0 && viewMode === 'table'" x-cloak>
             <div class="overflow-x-auto">
                 <table class="table table-zebra w-full text-sm">
-                    <thead class="text-xs uppercase select-none">
+                    <thead class="hidden md:table-header-group text-xs uppercase select-none">
                         <tr>
                             <th scope="col" class="bg-base-100 cursor-pointer hover:text-base-content" :class="{ 'text-primary': sortCol === 'name' }" @click="setSort('name')">
                                 종목명 <span class="sort-icon" x-show="sortCol === 'name'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>

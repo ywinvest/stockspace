@@ -10,7 +10,7 @@
 </div>
 {% else %}
 <table class="table table-zebra table-pin-rows w-full text-sm">
-    <thead class="text-xs uppercase select-none">
+    <thead class="hidden md:table-header-group text-xs uppercase select-none">
         <tr>
             <th scope="col" class="bg-base-100 hidden md:table-cell cursor-pointer hover:text-base-content w-16 text-primary" data-sort="rs_rank" hx-on:click="window.handleSort(this.dataset.sort)">순위 <span
                     class="sort-icon">▲</span></th>
