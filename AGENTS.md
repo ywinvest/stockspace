@@ -23,7 +23,8 @@ This repository standardizes on the backend architecture of **[`fastapi/full-sta
    - **`app/core/`**: Global configuration (`config.py`) and database engine initialization (`db.py`).
    - **`app/models.py`**: Unified SQLModel database tables and Pydantic schemas.
    - **`app/crud/`**: Data access and domain business logic (Tinybird & PostgreSQL queries, indicator formatting). Routes never contain raw queries or heavy data transformation.
-   - **`app/api/`**: Centralized router registration (`api/main.py`), shared dependencies (`api/deps.py` using `Annotated`), and endpoint modules (`api/routes/`).
+   - **`app/deps.py`**: Shared `Annotated` dependencies (`SessionDep`, `templates`).
+   - **`app/routes/`**: Centralized router registration (`routes/main.py`) split into **`routes/views/`** (SSR pages & HTMX HTML partials with `include_in_schema=False`) and **`routes/api/`** (versioned `/api/v1/*` JSON REST APIs exposed in OpenAPI).
    - **`app/templates/` & `app/static/`**: Jinja2 layout (`base.html`), full-page views (`pages/`), and HTMX partial fragments (`partials/`).
 
 ---
@@ -54,14 +55,15 @@ This repository standardizes on the backend architecture of **[`fastapi/full-sta
 ```text
 stockspace/
 ├── app/                             # Main Web Application Package
-│   ├── main.py                      # FastAPI app entrypoint, StaticFiles mount, api_router include
+│   ├── main.py                      # FastAPI app entrypoint, StaticFiles mount, root router include
+│   ├── deps.py                      # Shared Annotated dependencies (SessionDep, templates)
 │   ├── models.py                    # SQLModel table & schema definitions
 │   ├── core/                        # Global configuration (config.py) & DB initialization (db.py)
 │   ├── crud/                        # Data access & domain business logic (Thin Routers, Fat CRUD)
-│   ├── api/                         # HTTP Routing & Dependency Injection
-│   │   ├── main.py                  # Aggregates all route modules into a single api_router
-│   │   ├── deps.py                  # Shared Annotated dependencies (SessionDep, templates)
-│   │   └── routes/                  # Modular route handlers (views & HTMX partial endpoints)
+│   ├── routes/                      # HTTP Routing Layer
+│   │   ├── main.py                  # Aggregates views_router & api_router into root router
+│   │   ├── views/                   # SSR pages & HTMX HTML partials (include_in_schema=False)
+│   │   └── api/                     # Versioned JSON REST API endpoints (/api/v1/*, OpenAPI)
 │   ├── templates/                   # Jinja2 SSR Templates
 │   │   ├── base.html                # Master layout (Tailwind v4 + DaisyUI v5 + HTMX + Alpine CDNs)
 │   │   ├── pages/                   # Full-page shells ({% extends "base.html" %})
@@ -113,13 +115,13 @@ python scripts/ingest_daily_krx_adjusted_stocks.py
 
 ## 5. Core Architectural & Coding Guidelines
 
-### 5.1 FastAPI Routing & Layer Separation (`api/routes/` vs `crud/`)
-- **Centralized Router Registration (`app/api/main.py`)**:
-  Following `full-stack-fastapi-template`, declare `prefix` and `tags` on each sub-router in `app/api/routes/` and aggregate them into `api_router` in `app/api/main.py`.
-- **Annotated Dependencies (`app/api/deps.py`)**:
-  Define reusable `Annotated` type aliases in `app/api/deps.py` (e.g., `SessionDep = Annotated[Session, Depends(get_session)]`) instead of repeating `Depends(...)` across route signatures.
+### 5.1 FastAPI Routing & Layer Separation (`routes/` vs `crud/`)
+- **Centralized Router Registration (`app/routes/main.py`)**:
+  Declare `prefix` and `tags` on each sub-router, separate HTML/HTMX routes in `app/routes/views/` (`include_in_schema=False`) from JSON REST APIs in `app/routes/api/` (`/api/v1/*`, OpenAPI-documented), and aggregate them in `app/routes/main.py`.
+- **Annotated Dependencies (`app/deps.py`)**:
+  Define reusable `Annotated` type aliases in `app/deps.py` (e.g., `SessionDep = Annotated[Session, Depends(get_session)]`) instead of repeating `Depends(...)` across route signatures.
 - **Thin Routers, Fat CRUD**:
-  Route handlers in `app/api/routes/` must only parse HTTP parameters, invoke domain functions from `app/crud/`, and return `templates.TemplateResponse(..., headers=...)`. Move all data queries and business transformations into `app/crud/`.
+  Route handlers in `app/routes/` must only parse HTTP parameters, invoke domain functions from `app/crud/`, and return `templates.TemplateResponse(..., headers=...)` (for `views/`) or typed Pydantic models (for `api/`). Move all data queries and business transformations into `app/crud/`.
 - **`def` vs `async def`**:
   - Declare endpoints that call synchronous/blocking I/O (`tinybird.pipes.*.query()`, SQLModel `Session`) using standard `def`, **not** `async def`. FastAPI runs standard `def` endpoints in a threadpool to prevent blocking the event loop.
   - Use `async def` only for non-blocking shell/redirect routes.

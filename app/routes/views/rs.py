@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from app.api.deps import templates
+from app.deps import templates
 from app.crud.rs import get_rs_table_data
 
 router = APIRouter(prefix="/partials/stocks", tags=["rs"], include_in_schema=False)
