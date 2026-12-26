@@ -391,7 +391,7 @@
                             </td>
                             <td class="text-right">
                                 <div class="font-mono font-semibold {% if s.changes_ratio > 0 %}text-error{% elif s.changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">
-                                    {% if s.changes > 0 %}▲{% elif s.changes < 0 %}▼{% endif %} {% if s.changes_ratio > 0 %}+{% endif %}{{ "%.2f"|format(s.changes_ratio) }}%
+                                    {% if s.changes_ratio > 0 %}+{% endif %}{{ "%.2f"|format(s.changes_ratio) }}%
                                 </div>
                             </td>
                             <td class="text-right">
