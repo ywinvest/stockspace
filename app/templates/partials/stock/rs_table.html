@@ -1,4 +1,4 @@
-<input type="hidden" id="actual-rendered-date" value="{{ stocks[0].date if stocks else '' }}" hx-swap-oob="true">
+<input type="hidden" id="actual-rendered-date" data-actual-date value="{{ stocks[0].date if stocks else '' }}">
 <span id="stockCount" hx-swap-oob="true">{{ stocks|length }}</span>
 
 {% if not stocks %}

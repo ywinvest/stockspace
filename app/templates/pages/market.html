@@ -3,14 +3,38 @@
 {% block title %}시장 상황 - stockspace{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
-    <!-- HTMX Target Container -->
-    <div hx-get="/partials/markets/status" hx-trigger="load" hx-indicator="#market-loading">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-6 sm:pt-2 sm:pb-8">
+    {% set subnav_label = '시장 소메뉴' %}
+    {% set subnav_items = [
+        {
+            'href': '/market',
+            'label': '시장 현황',
+            'active': True,
+            'icon_path': 'M13 7h8m0 0v8m0-8l-8 8-4-4-6 6'
+        }
+    ] %}
+    {% set date_hx_get = '/partials/markets/status' %}
+    {% set date_hx_target = '#market-status-container' %}
+    {% set date_hx_indicator = '#market-loading' %}
+    {% include 'partials/_domain_subnav.html' %}
+
+    <div class="relative min-h-[260px]">
         <!-- Spinner -->
-        <div id="market-loading" class="htmx-indicator flex items-center justify-center py-20">
-            <span class="loading loading-spinner loading-lg text-primary"></span>
+        <div id="market-loading"
+             x-data
+             @htmx:after-settle.window="$el.classList.remove('initial-loading')"
+             class="htmx-indicator initial-loading absolute inset-0 z-20 flex items-start justify-center bg-base-200/75 backdrop-blur-sm rounded-2xl">
+            <div class="sticky top-48 py-16">
+                <span class="loading loading-spinner loading-lg text-primary"></span>
+            </div>
+        </div>
+
+        <!-- HTMX Target Container -->
+        <div id="market-status-container"
+             hx-get="/partials/markets/status{{ '?date=' + date if date else '' }}"
+             hx-trigger="load"
+             hx-indicator="#market-loading">
         </div>
     </div>
 </div>
 {% endblock %}
-

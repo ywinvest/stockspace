@@ -1,0 +1,439 @@
+{% macro distribution_bar(group_label, title, state_var, toggle_fn, dist_expr, segments) %}
+<div class="space-y-1.5" role="group" aria-label="{{ group_label }}">
+    <div class="flex items-center justify-between text-[11px] gap-1">
+        <span class="font-bold text-base-content/75 shrink-0">{{ title }}</span>
+        <div class="flex items-center gap-2 font-mono">
+            {% for seg in segments %}
+            <button type="button"
+                    class="cursor-pointer transition-opacity hover:underline"
+                    :class="{{ state_var }} === '{{ seg.key }}' ? '{{ seg.active_text }} font-extrabold underline' : ({{ state_var }} ? 'text-base-content/40' : '{{ seg.idle_text }}')"
+                    @click="{{ toggle_fn }}('{{ seg.key }}')">
+                {{ seg.label }} <span x-text="{{ dist_expr }}.counts['{{ seg.key }}']"></span>
+            </button>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="w-full h-2.5 rounded-full bg-base-200 overflow-hidden flex gap-0.5">
+        {% for seg in segments %}
+        <button type="button"
+                aria-label="{{ seg.aria_label }}"
+                class="{{ seg.bar_bg }} h-full transition-all duration-200 cursor-pointer"
+                :class="{{ state_var }} && {{ state_var }} !== '{{ seg.key }}' ? 'opacity-20' : 'opacity-100'"
+                :style="`width: ${ {{ dist_expr }}.pcts['{{ seg.key }}'] }%`"
+                @click="{{ toggle_fn }}('{{ seg.key }}')"></button>
+        {% endfor %}
+    </div>
+</div>
+{% endmacro %}
+
+<input type="hidden" id="actual-new-highs-date" data-actual-date value="{{ date or '' }}">
+
+{% if not kpi %}
+<div class="card bg-base-100 border border-base-200 rounded-xl shadow-sm py-24 flex flex-col items-center justify-center gap-3">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-base-content/20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+    </svg>
+    <p class="text-sm text-base-content/50">해당 거래일의 신고가 데이터가 없습니다.</p>
+</div>
+{% else %}
+{% set ns = namespace(meta=[]) %}
+{% for s in stocks %}
+    {% set _ = ns.meta.append({'ath': s.is_all_time_high, 'market': s.market, 'amount': s.amount, 'marcap': s.marcap}) %}
+{% endfor %}
+
+<div class="space-y-4" x-data="newHighsDashboard({{ breadth_history|tojson|forceescape }}, {{ ns.meta|tojson|forceescape }})">
+
+    <!-- LAYER 1: Unified Card (Large Clickable KPI Tiles + 20-Day Amber/Rose Chart + 3 Color-Coded Horizontal Distribution Bars) -->
+    <section class="card bg-base-100 border border-base-200 rounded-xl shadow-sm p-4 sm:p-5 space-y-4">
+        <!-- Top Area: Large KPI Tiles (Left) + 20-Day Breadth Chart (Right) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <!-- Left: Large Clickable KPI Tiles -->
+            <div class="lg:col-span-5 flex flex-col justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 19l5.5-10L13 15l3-4.5L21 19H3z" />
+                    </svg>
+                    <h2 class="text-sm font-bold tracking-tight">시장 신고가 현황</h2>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 flex-1" role="group" aria-label="신고가 유형 필터">
+                    <!-- 52W High Large KPI Filter Tile (Amber) -->
+                    <button type="button"
+                            class="text-left p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between"
+                            :class="!athOnly ? 'bg-amber-500/10 border-amber-500 ring-1 ring-amber-500/30 shadow-xs' : 'bg-base-200/60 border-base-200 hover:border-amber-500/50'"
+                            @click="athOnly = false">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-semibold text-base-content/70">52주 신고가</span>
+                            <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span class="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-amber-500">{{ kpi.high_52w_count }}</span>
+                            {% if kpi.prev_day_52w_delta is not none %}
+                            <span class="text-xs font-mono font-bold {% if kpi.prev_day_52w_delta > 0 %}text-error{% elif kpi.prev_day_52w_delta < 0 %}text-info{% else %}text-base-content/50{% endif %}">
+                                {% if kpi.prev_day_52w_delta > 0 %}+{% endif %}{{ kpi.prev_day_52w_delta }}
+                            </span>
+                            {% endif %}
+                        </div>
+                    </button>
+
+                    <!-- ATH Large KPI Filter Tile (Rose) -->
+                    <button type="button"
+                            class="text-left p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between"
+                            :class="athOnly ? 'bg-rose-500/10 border-rose-500 ring-1 ring-rose-500/30 shadow-xs' : 'bg-base-200/60 border-base-200 hover:border-rose-500/50'"
+                            @click="athOnly = !athOnly">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-semibold text-base-content/70">역사적 신고가</span>
+                            <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span class="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-rose-500">{{ kpi.ath_count }}</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: 20-Trading-Day Pure SVG Bar Chart (Amber = 52W, Rose = ATH) -->
+            <div class="lg:col-span-7 flex flex-col justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono min-h-[20px]">
+                    <div class="flex items-center gap-2.5 text-base-content/75">
+                        <span class="font-sans text-xs font-bold text-base-content/80">최근 20거래일 추이</span>
+                        <template x-if="!athOnly">
+                            <span class="inline-flex items-center gap-1">
+                                <span class="w-2 h-2 rounded-xs bg-amber-500/80 inline-block"></span>52주신고가
+                            </span>
+                        </template>
+                        <span class="inline-flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-xs bg-rose-500 inline-block"></span>역사적신고가
+                        </span>
+                    </div>
+
+                    <div>
+                        <template x-if="hovered">
+                            <span class="text-base-content font-semibold">
+                                <span x-text="hovered.date"></span> ·
+                                <template x-if="!athOnly">
+                                    <span>52주 <span class="text-amber-500 font-bold" x-text="hovered.h52"></span> · </span>
+                                </template>
+                                역사적 <span class="text-rose-500 font-bold" x-text="hovered.ath"></span>
+                            </span>
+                        </template>
+                        <template x-if="!hovered && history.length > 0">
+                            <span class="inline-flex items-center gap-1.5 text-base-content/65">
+                                <span class="w-3.5 border-t border-dashed inline-block"
+                                      :class="athOnly ? 'border-rose-500' : 'border-amber-500'"></span>
+                                <span>20일 평균 <strong class="text-base-content/85" x-text="chartAvgLabel"></strong></span>
+                            </span>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="w-full overflow-hidden">
+                    {% if breadth_history %}
+                    <svg viewBox="0 0 640 108"
+                         class="w-full h-28 sm:h-32 select-none"
+                         role="img"
+                         aria-label="최근 20거래일 52주 신고가 및 역사적 신고가 종목 수 막대 차트"
+                         @mouseleave="hovered = null">
+                        <line x1="0" y1="104" x2="640" y2="104"
+                              stroke="currentColor" stroke-opacity="0.3" class="text-base-content" stroke-width="1" />
+
+                        {% for day in breadth_history %}
+                        {% set i = loop.index0 %}
+                        <g class="cursor-pointer" @mouseenter="hovered = chartBars[{{ i }}]">
+                            <rect :x="chartBars[{{ i }}].x - 2" y="10" :width="chartBars[{{ i }}].width + 4" height="94" fill="transparent" />
+                            <rect x-show="chartBars[{{ i }}].h52Px > 0"
+                                  :x="chartBars[{{ i }}].x"
+                                  :y="chartBars[{{ i }}].y52"
+                                  :width="chartBars[{{ i }}].width"
+                                  :height="chartBars[{{ i }}].h52Px"
+                                  rx="2.5"
+                                  fill="currentColor"
+                                  :fill-opacity="chartBars[{{ i }}].isLatest ? '1' : '0.68'"
+                                  class="text-amber-500 transition-all duration-150" />
+                            <rect x-show="chartBars[{{ i }}].athPx > 0"
+                                  :x="chartBars[{{ i }}].x"
+                                  :y="chartBars[{{ i }}].yAth"
+                                  :width="chartBars[{{ i }}].width"
+                                  :height="chartBars[{{ i }}].athPx"
+                                  rx="2.5"
+                                  fill="currentColor"
+                                  :fill-opacity="athOnly && !chartBars[{{ i }}].isLatest ? '0.72' : '1'"
+                                  class="text-rose-500 transition-all duration-150" />
+                        </g>
+                        {% endfor %}
+
+                        <line x-show="chartAvg > 0"
+                              x1="0" :y1="chartAvgY" x2="640" :y2="chartAvgY"
+                              stroke="currentColor"
+                              stroke-opacity="0.65"
+                              stroke-dasharray="4 3"
+                              stroke-width="1.25"
+                              :class="athOnly ? 'text-rose-500' : 'text-amber-500'" />
+                    </svg>
+
+                    <div class="flex items-center justify-between text-[11px] sm:text-xs font-mono text-base-content/65 pt-1 px-0.5">
+                        <span>{{ breadth_history[0].short_date }}</span>
+                        <span>{{ breadth_history[breadth_history|length // 2].short_date }}</span>
+                        <span>{{ breadth_history[-1].short_date }}</span>
+                    </div>
+                    {% else %}
+                    <div class="h-32 flex items-center justify-center text-xs text-base-content/45">
+                        브레드스 시계열 데이터가 없습니다.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Area: 3 Color-Coded Horizontal Distribution Bar Filters (Market | Amount | Marcap) -->
+        <div class="pt-4 border-t border-base-200 grid grid-cols-1 md:grid-cols-3 gap-4">
+            {{ distribution_bar(
+                '시장 필터', '시장', 'market', 'toggleMarket', 'marketDist',
+                [
+                    {'key': 'KOSPI', 'label': 'KOSPI', 'aria_label': 'KOSPI 필터', 'active_text': 'text-info', 'idle_text': 'text-info font-semibold', 'bar_bg': 'bg-info'},
+                    {'key': 'KOSDAQ', 'label': 'KOSDAQ', 'aria_label': 'KOSDAQ 필터', 'active_text': 'text-secondary', 'idle_text': 'text-secondary font-semibold', 'bar_bg': 'bg-secondary'}
+                ]
+            ) }}
+
+            {{ distribution_bar(
+                '거래대금 필터', '거래대금', 'amountBucket', 'toggleAmount', 'amountDist',
+                [
+                    {'key': 'under100', 'label': '~100억', 'aria_label': '거래대금 100억 미만', 'active_text': 'text-emerald-500', 'idle_text': 'text-base-content/65', 'bar_bg': 'bg-emerald-500/35'},
+                    {'key': '100to500', 'label': '~500억', 'aria_label': '거래대금 100억 이상 500억 미만', 'active_text': 'text-emerald-500', 'idle_text': 'text-emerald-500/85 font-semibold', 'bar_bg': 'bg-emerald-500/65'},
+                    {'key': 'over500', 'label': '500억+', 'aria_label': '거래대금 500억 이상', 'active_text': 'text-emerald-500', 'idle_text': 'text-emerald-500 font-bold', 'bar_bg': 'bg-emerald-500'}
+                ]
+            ) }}
+
+            {{ distribution_bar(
+                '시가총액 필터', '시가총액', 'marcapBucket', 'toggleMarcap', 'marcapDist',
+                [
+                    {'key': 'under2000', 'label': '~2천억', 'aria_label': '시가총액 2천억 미만', 'active_text': 'text-indigo-500', 'idle_text': 'text-base-content/65', 'bar_bg': 'bg-indigo-500/35'},
+                    {'key': '2000to10000', 'label': '~1조', 'aria_label': '시가총액 2천억 이상 1조 미만', 'active_text': 'text-indigo-500', 'idle_text': 'text-indigo-500/85 font-semibold', 'bar_bg': 'bg-indigo-500/65'},
+                    {'key': 'over10000', 'label': '1조+', 'aria_label': '시가총액 1조 이상', 'active_text': 'text-indigo-500', 'idle_text': 'text-indigo-500 font-bold', 'bar_bg': 'bg-indigo-500'}
+                ]
+            ) }}
+        </div>
+
+        <!-- Subtle Active Filter Reset Row (only appears when a filter is active) -->
+        <div x-show="hasActiveFilters" x-cloak class="pt-2 border-t border-base-200/70 flex items-center justify-between text-xs font-mono">
+            <span class="text-base-content/60">표시 <strong class="text-base-content" x-text="visibleCount"></strong> 종목</span>
+            <button type="button" @click="resetFilters()" class="btn btn-ghost btn-xs text-base-content/60 hover:text-base-content">
+                필터 초기화
+            </button>
+        </div>
+    </section>
+
+    <!-- LAYER 2: New-High Stock Section (Card View / Table View Toggle) -->
+    <section class="space-y-3">
+        {% if not stocks %}
+        <div class="card bg-base-100 border border-base-200 rounded-xl shadow-sm py-16 text-center text-sm text-base-content/50">
+            당일 신고가 돌파 종목이 없습니다.
+        </div>
+        {% else %}
+        <!-- Top-Right View Mode Switcher (Icon-Only) -->
+        <div class="flex items-center justify-end">
+            <div class="inline-flex items-center gap-0.5 p-0.5 bg-base-100 border border-base-200 rounded-lg shadow-xs" role="group" aria-label="보기 방식 전환">
+                <button type="button"
+                        class="btn btn-xs h-7 w-7 min-h-0 p-0 rounded-md border-0 transition-colors"
+                        :class="viewMode === 'card' ? 'bg-primary text-primary-content shadow-xs' : 'btn-ghost text-base-content/60 hover:text-base-content'"
+                        @click="setViewMode('card')"
+                        title="카드 보기"
+                        aria-label="카드 보기">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                </button>
+                <button type="button"
+                        class="btn btn-xs h-7 w-7 min-h-0 p-0 rounded-md border-0 transition-colors"
+                        :class="viewMode === 'table' ? 'bg-primary text-primary-content shadow-xs' : 'btn-ghost text-base-content/60 hover:text-base-content'"
+                        @click="setViewMode('table')"
+                        title="테이블 보기"
+                        aria-label="테이블 보기">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18M4 6h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7a1 1 0 011-1z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Filtered Empty State -->
+        <div x-show="visibleCount === 0" x-cloak
+             class="card bg-base-100 border border-base-200 rounded-xl shadow-sm py-16 text-center text-sm text-base-content/50">
+            선택한 조건에 해당하는 신고가 종목이 없습니다.
+        </div>
+
+        <!-- Card Grid View -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5" x-show="visibleCount > 0 && viewMode === 'card'">
+            {% for s in stocks %}
+            <article class="stock-card card bg-base-100 border border-base-200 hover:border-primary/50 rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer p-4 flex flex-col justify-between gap-3.5"
+                     x-show="matches({{ 'true' if s.is_all_time_high else 'false' }}, '{{ s.market }}', {{ s.amount }}, {{ s.marcap }})"
+                     @click="$dispatch('open-stock-drawer', {{ s.drawer_payload|tojson|forceescape }})">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <h3 class="font-bold text-base tracking-tight truncate">{{ s.name }}</h3>
+                            {% if s.is_all_time_high %}
+                            <span class="badge badge-xs badge-error badge-soft font-bold shrink-0">역사적신고가</span>
+                            {% elif s.is_52w_high %}
+                            <span class="badge badge-xs badge-warning badge-soft font-bold shrink-0">52주신고가</span>
+                            {% endif %}
+                        </div>
+                        <div class="text-[11px] font-mono text-base-content/50 mt-0.5">{{ s.code }}</div>
+                    </div>
+                    <span class="badge badge-xs badge-outline font-mono font-bold shrink-0 {% if s.market == 'KOSPI' %}badge-info{% else %}badge-secondary{% endif %}">
+                        {{ s.market }}
+                    </span>
+                </div>
+
+                <div class="flex items-baseline justify-between gap-2">
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-xl font-extrabold font-mono tracking-tight {% if s.changes > 0 %}text-error{% elif s.changes < 0 %}text-info{% else %}text-base-content{% endif %}">
+                            {{ "{:,.0f}".format(s.close) }}
+                        </span>
+                        <span class="text-xs font-mono font-bold {% if s.changes_ratio > 0 %}text-error{% elif s.changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">
+                            {% if s.changes_ratio > 0 %}+{% endif %}{{ "%.2f"|format(s.changes_ratio) }}%
+                        </span>
+                    </div>
+                    <div class="text-xs font-mono font-semibold text-error whitespace-nowrap">
+                        <span class="text-[11px] text-base-content/50 font-sans font-normal mr-0.5">돌파</span>
+                        +{{ "%.2f"|format(s.ref_pct) }}%
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-2 pt-2.5 border-t border-base-200/80 text-center">
+                    <div>
+                        <div class="text-[10px] text-base-content/50">{{ '직전 고점' if s.is_all_time_high else '직전 52주' }}</div>
+                        <div class="font-mono text-xs font-semibold text-base-content/80 mt-0.5 truncate">{{ "{:,.0f}".format(s.ref_high) }}</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-base-content/50">거래대금</div>
+                        <div class="font-mono text-xs font-semibold text-base-content/90 mt-0.5 truncate">{{ s.amount_formatted }}</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-base-content/50">시가총액</div>
+                        <div class="font-mono text-xs font-semibold text-base-content/80 mt-0.5 truncate">{{ s.marcap_formatted }}</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-base-content/50">RS</div>
+                        <div class="font-mono text-xs font-bold mt-0.5 {% if s.rs >= 80 %}text-success{% else %}text-base-content/80{% endif %}">
+                            {{ "%.0f"|format(s.rs) }}
+                        </div>
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+
+        <!-- Table View (Unified with RS Ranking table styling & mobile 3-column layout) -->
+        <div class="card bg-base-100 border border-base-200 rounded-xl shadow-sm overflow-hidden" x-show="visibleCount > 0 && viewMode === 'table'" x-cloak>
+            <div class="overflow-x-auto">
+                <table class="table table-zebra w-full text-sm">
+                    <thead class="text-xs uppercase select-none">
+                        <tr>
+                            <th scope="col" class="bg-base-100 cursor-pointer hover:text-base-content" :class="{ 'text-primary': sortCol === 'name' }" @click="setSort('name')">
+                                종목명 <span class="sort-icon" x-show="sortCol === 'name'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                            </th>
+                            <th scope="col" class="bg-base-100 hidden md:table-cell text-right cursor-pointer hover:text-base-content" :class="{ 'text-primary': sortCol === 'close' }" @click="setSort('close')">
+                                현재가 <span class="sort-icon" x-show="sortCol === 'close'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                            </th>
+                            <th scope="col" class="bg-base-100 text-right cursor-pointer hover:text-base-content" :class="{ 'text-primary': sortCol === 'changes_ratio' }" @click="setSort('changes_ratio')">
+                                등락률(%) <span class="sort-icon" x-show="sortCol === 'changes_ratio'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                            </th>
+                            <th scope="col" class="bg-base-100 text-right cursor-pointer hover:text-base-content" :class="{ 'text-primary': sortCol === 'rs' }" @click="setSort('rs')">
+                                RS <span class="sort-icon" x-show="sortCol === 'rs'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                            </th>
+                            <th scope="col" class="bg-base-100 hidden md:table-cell text-right text-base-content/60 cursor-pointer hover:text-base-content" :class="{ 'text-primary': sortCol === 'ref_high' }" @click="setSort('ref_high')">
+                                직전 최고가 <span class="sort-icon" x-show="sortCol === 'ref_high'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                            </th>
+                            <th scope="col" class="bg-base-100 hidden md:table-cell text-right text-base-content/60 cursor-pointer hover:text-base-content" :class="{ 'text-primary': sortCol === 'ref_pct' }" @click="setSort('ref_pct')">
+                                돌파율(%) <span class="sort-icon" x-show="sortCol === 'ref_pct'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                            </th>
+                            <th scope="col" class="bg-base-100 hidden md:table-cell text-center cursor-pointer hover:text-base-content" :class="{ 'text-primary': sortCol === 'market' }" @click="setSort('market')">
+                                시장 <span class="sort-icon" x-show="sortCol === 'market'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                            </th>
+                            <th scope="col" class="bg-base-100 hidden md:table-cell text-right cursor-pointer hover:text-base-content" :class="{ 'text-primary': sortCol === 'marcap' }" @click="setSort('marcap')">
+                                시가총액(억) <span class="sort-icon" x-show="sortCol === 'marcap'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                            </th>
+                            <th scope="col" class="bg-base-100 hidden md:table-cell text-right cursor-pointer hover:text-base-content" :class="{ 'text-primary': sortCol === 'amount' }" @click="setSort('amount')">
+                                거래대금(억) <span class="sort-icon" x-show="sortCol === 'amount'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="new-highs-table-body">
+                        {% for s in stocks %}
+                        <tr class="stock-row hover transition-colors group cursor-pointer"
+                            data-name="{{ s.name }}"
+                            data-close="{{ s.close }}"
+                            data-changes_ratio="{{ s.changes_ratio }}"
+                            data-rs="{{ s.rs }}"
+                            data-ref_high="{{ s.ref_high }}"
+                            data-ref_pct="{{ s.ref_pct }}"
+                            data-market="{{ s.market }}"
+                            data-marcap="{{ s.marcap }}"
+                            data-amount="{{ s.amount }}"
+                            x-show="matches({{ 'true' if s.is_all_time_high else 'false' }}, '{{ s.market }}', {{ s.amount }}, {{ s.marcap }})"
+                            @click="$dispatch('open-stock-drawer', {{ s.drawer_payload|tojson|forceescape }})">
+                            <td>
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-bold text-base-content text-[15px] tracking-tight">{{ s.name }}</span>
+                                    {% if s.is_all_time_high %}
+                                    <span class="badge badge-xs badge-error badge-soft font-mono font-bold tracking-tight" title="역사적 신고가">ATH</span>
+                                    {% elif s.is_52w_high %}
+                                    <span class="badge badge-xs badge-warning badge-soft font-mono font-bold tracking-tight" title="52주 신고가">52WH</span>
+                                    {% endif %}
+                                </div>
+                                <div class="text-xs text-base-content/60 font-mono mt-0.5">{{ s.code }}</div>
+                            </td>
+                            <td class="hidden md:table-cell text-right">
+                                <div class="font-mono font-semibold {% if s.changes > 0 %}text-error{% elif s.changes < 0 %}text-info{% else %}text-base-content/60{% endif %}">
+                                    {{ "{:,.0f}".format(s.close) }}
+                                </div>
+                            </td>
+                            <td class="text-right">
+                                <div class="font-mono font-semibold {% if s.changes_ratio > 0 %}text-error{% elif s.changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">
+                                    {% if s.changes > 0 %}▲{% elif s.changes < 0 %}▼{% endif %} {% if s.changes_ratio > 0 %}+{% endif %}{{ "%.2f"|format(s.changes_ratio) }}%
+                                </div>
+                            </td>
+                            <td class="text-right">
+                                <div class="badge badge-sm font-extrabold shadow-sm p-3
+                                    {% if s.rs >= 90 %} badge-success badge-outline border-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.2)]
+                                    {% elif s.rs >= 70 %} badge-success badge-outline
+                                    {% elif s.rs <= 30 %} badge-error badge-outline
+                                    {% else %} badge-neutral badge-outline opacity-50 {% endif %}">
+                                    {{ "%.0f"|format(s.rs) }}
+                                </div>
+                            </td>
+                            <td class="hidden md:table-cell text-right font-mono text-base-content/60 group-hover:text-base-content">
+                                {{ "{:,.0f}".format(s.ref_high) }}
+                            </td>
+                            <td class="hidden md:table-cell text-right font-mono font-semibold text-error">
+                                +{{ "%.2f"|format(s.ref_pct) }}%
+                            </td>
+                            <td class="hidden md:table-cell text-center">
+                                {% if s.market == "KOSPI" %}
+                                <span class="badge badge-sm badge-info badge-outline font-bold">KOSPI</span>
+                                {% else %}
+                                <span class="badge badge-sm badge-secondary badge-outline font-bold">KOSDAQ</span>
+                                {% endif %}
+                            </td>
+                            <td class="hidden md:table-cell text-right font-mono text-base-content/80 group-hover:text-base-content">
+                                {{ "{:,.0f}".format(s.marcap / 100000000) }}
+                            </td>
+                            <td class="hidden md:table-cell text-right font-mono text-base-content/80 group-hover:text-base-content">
+                                {% if s.amount %}
+                                {{ "{:,.0f}".format(s.amount / 100000000) }}
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </section>
+
+</div>
+{% endif %}

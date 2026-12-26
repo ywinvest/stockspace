@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}종목 (신고가) - stockspace{% endblock %}
+{% block content %}
+    <div class="drawer drawer-end responsive-drawer"
+         x-data="stockDrawer()"
+         @open-stock-drawer.window="openDrawer($event.detail)"
+         @keydown.escape.window="isOpen = false">
+        <input id="stock-detail-drawer" type="checkbox" class="drawer-toggle" x-model="isOpen" />
+
+        <div class="drawer-content">
+            <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-6 sm:pt-2 sm:pb-8 !overflow-visible">
+                {% set date_hx_get = '/partials/stocks/new-highs' %}
+                {% set date_hx_target = '#new-highs-container' %}
+                {% set date_hx_indicator = '#new-highs-loading' %}
+                {% include 'partials/stock/_subnav.html' %}
+
+                <!-- Main Async Content Container -->
+                <div class="relative min-h-[360px]">
+                    <!-- Loading Overlay -->
+                    <div id="new-highs-loading"
+                         x-data
+                         @htmx:after-settle.window="$el.classList.remove('initial-loading')"
+                         class="htmx-indicator initial-loading absolute inset-0 z-30 flex flex-col items-center justify-start bg-base-200/75 backdrop-blur-sm rounded-xl">
+                        <div class="sticky top-48 py-16">
+                            <span class="loading loading-spinner loading-lg text-primary"></span>
+                        </div>
+                    </div>
+
+                    <div id="new-highs-container"
+                         hx-get="/partials/stocks/new-highs{{ '?date=' + date if date else '' }}"
+                         hx-trigger="load"
+                         hx-indicator="#new-highs-loading">
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        {% include 'partials/stock/stock_drawer.html' %}
+    </div>
+
+    <script>
+        document.addEventListener('alpine:init', () => {
+            const calcBucketDist = (items, getKey, keys) => {
+                const counts = Object.fromEntries(keys.map((k) => [k, 0]));
+                for (const item of items) {
+                    const k = getKey(item);
+                    if (k in counts) counts[k] += 1;
+                }
+                const total = items.length;
+                const pcts = Object.fromEntries(
+                    keys.map((k) => [k, total > 0 ? (counts[k] / total) * 100 : 0])
+                );
+                return { counts, pcts, total };
+            };
+
+            Alpine.data('newHighsDashboard', (history, itemsMeta) => ({
+                history: history || [],
+                itemsMeta: itemsMeta || [],
+                athOnly: false,
+                market: '',
+                amountBucket: '',
+                marcapBucket: '',
+                hovered: null,
+                viewMode: (() => {
+                    try {
+                        return localStorage.getItem('newHighsViewMode') === 'table' ? 'table' : 'card';
+                    } catch (_) {
+                        return 'card';
+                    }
+                })(),
+                sortCol: 'amount',
+                sortOrder: 'desc',
+
+                viewWidth: 640,
+                viewHeight: 108,
+                chartTop: 10,
+                chartBottom: 104,
+
+                setViewMode(mode) {
+                    this.viewMode = mode === 'table' ? 'table' : 'card';
+                    try {
+                        localStorage.setItem('newHighsViewMode', this.viewMode);
+                    } catch (_) {}
+                },
+                setSort(col) {
+                    if (this.sortCol === col) {
+                        this.sortOrder = this.sortOrder === 'desc' ? 'asc' : 'desc';
+                    } else {
+                        this.sortCol = col;
+                        this.sortOrder = (col === 'name' || col === 'market') ? 'asc' : 'desc';
+                    }
+                    const tbody = document.getElementById('new-highs-table-body');
+                    if (!tbody) return;
+                    const rows = Array.from(tbody.querySelectorAll('tr.stock-row'));
+                    const dir = this.sortOrder === 'asc' ? 1 : -1;
+                    rows.sort((a, b) => {
+                        const va = a.dataset[col] ?? '';
+                        const vb = b.dataset[col] ?? '';
+                        if (col === 'name' || col === 'market') {
+                            return va.localeCompare(vb, 'ko') * dir;
+                        }
+                        return (Number(va || 0) - Number(vb || 0)) * dir;
+                    });
+                    rows.forEach((r) => tbody.appendChild(r));
+                },
+                toggleMarket(m) {
+                    this.market = this.market === m ? '' : m;
+                },
+                toggleAmount(b) {
+                    this.amountBucket = this.amountBucket === b ? '' : b;
+                },
+                toggleMarcap(b) {
+                    this.marcapBucket = this.marcapBucket === b ? '' : b;
+                },
+                resetFilters() {
+                    this.athOnly = false;
+                    this.market = '';
+                    this.amountBucket = '';
+                    this.marcapBucket = '';
+                },
+                get hasActiveFilters() {
+                    return this.athOnly || this.market !== '' || this.amountBucket !== '' || this.marcapBucket !== '';
+                },
+                getAmountBucket(amount) {
+                    const n = Number(amount || 0);
+                    if (n >= 50000000000) return 'over500';
+                    if (n >= 10000000000) return '100to500';
+                    return 'under100';
+                },
+                getMarcapBucket(marcap) {
+                    const n = Number(marcap || 0);
+                    if (n >= 1000000000000) return 'over10000';
+                    if (n >= 200000000000) return '2000to10000';
+                    return 'under2000';
+                },
+                getSeriesCounts(day) {
+                    if (this.market === 'KOSPI') {
+                        return { h52: day.kospi_52w_count || 0, ath: day.kospi_ath_count || 0 };
+                    }
+                    if (this.market === 'KOSDAQ') {
+                        return { h52: day.kosdaq_52w_count || 0, ath: day.kosdaq_ath_count || 0 };
+                    }
+                    return { h52: day.high_52w_count || 0, ath: day.ath_count || 0 };
+                },
+                get chartMax() {
+                    if (!this.history.length) return 0;
+                    return this.history.reduce((max, day) => {
+                        const c = this.getSeriesCounts(day);
+                        const v = this.athOnly ? c.ath : c.h52;
+                        return v > max ? v : max;
+                    }, 0);
+                },
+                get chartAvg() {
+                    if (!this.history.length) return 0;
+                    const sum = this.history.reduce((acc, day) => {
+                        const c = this.getSeriesCounts(day);
+                        return acc + (this.athOnly ? c.ath : c.h52);
+                    }, 0);
+                    return sum / this.history.length;
+                },
+                get chartAvgLabel() {
+                    return Number(this.chartAvg.toFixed(1)).toString();
+                },
+                get chartAvgY() {
+                    const scaleMax = Math.max(this.chartMax, 1);
+                    const chartHeight = this.chartBottom - this.chartTop;
+                    const y = this.chartBottom - (this.chartAvg / scaleMax) * chartHeight;
+                    return Number(y.toFixed(2));
+                },
+                get chartBars() {
+                    const n = this.history.length;
+                    if (!n) return [];
+                    const scaleMax = Math.max(this.chartMax, 1);
+                    const chartHeight = this.chartBottom - this.chartTop;
+                    const slotWidth = this.viewWidth / n;
+                    const barWidth = Math.max(8, Math.min(22, slotWidth * 0.64));
+
+                    return this.history.map((day, idx) => {
+                        const { h52, ath } = this.getSeriesCounts(day);
+                        const h52Px = !this.athOnly && h52 > 0 ? (h52 / scaleMax) * chartHeight : 0;
+                        const athVal = this.athOnly ? ath : Math.min(ath, h52);
+                        const athPx = athVal > 0 ? (athVal / scaleMax) * chartHeight : 0;
+                        const x = idx * slotWidth + (slotWidth - barWidth) / 2;
+
+                        return {
+                            date: day.date,
+                            short_date: day.short_date,
+                            h52,
+                            ath,
+                            x: Number(x.toFixed(2)),
+                            width: Number(barWidth.toFixed(2)),
+                            y52: Number((this.chartBottom - h52Px).toFixed(2)),
+                            h52Px: Number(h52Px.toFixed(2)),
+                            yAth: Number((this.chartBottom - athPx).toFixed(2)),
+                            athPx: Number(athPx.toFixed(2)),
+                            isLatest: idx === n - 1,
+                        };
+                    });
+                },
+                get baseScopedItems() {
+                    return this.itemsMeta.filter((m) => {
+                        if (this.athOnly && !m.ath) return false;
+                        if (this.market && m.market !== this.market) return false;
+                        return true;
+                    });
+                },
+                get marketDist() {
+                    const scoped = this.itemsMeta.filter((m) => !this.athOnly || m.ath);
+                    return calcBucketDist(
+                        scoped,
+                        (m) => (m.market === 'KOSPI' ? 'KOSPI' : 'KOSDAQ'),
+                        ['KOSPI', 'KOSDAQ']
+                    );
+                },
+                get amountDist() {
+                    return calcBucketDist(
+                        this.baseScopedItems,
+                        (m) => this.getAmountBucket(m.amount),
+                        ['under100', '100to500', 'over500']
+                    );
+                },
+                get marcapDist() {
+                    return calcBucketDist(
+                        this.baseScopedItems,
+                        (m) => this.getMarcapBucket(m.marcap),
+                        ['under2000', '2000to10000', 'over10000']
+                    );
+                },
+                matches(isAth, market, amount, marcap) {
+                    if (this.athOnly && !isAth) return false;
+                    if (this.market && market !== this.market) return false;
+                    if (this.amountBucket && this.getAmountBucket(amount) !== this.amountBucket) return false;
+                    if (this.marcapBucket && this.getMarcapBucket(marcap) !== this.marcapBucket) return false;
+                    return true;
+                },
+                get visibleCount() {
+                    return this.itemsMeta.filter((m) => this.matches(m.ath, m.market, m.amount, m.marcap)).length;
+                }
+            }));
+        });
+    </script>
+{% endblock %}

@@ -126,3 +126,54 @@
         </div>
     </div>
 </div>
+
+<script>
+    (() => {
+        if (window.__stockDrawerRegistered) return;
+        window.__stockDrawerRegistered = true;
+
+        const createStockDrawer = () => ({
+            isOpen: false,
+            stockData: {},
+            openDrawer(data) {
+                this.stockData = data;
+                this.isOpen = true;
+            },
+            formatNumber(val) {
+                if (!val && val !== 0) return '-';
+                return Math.round(Number(val)).toLocaleString();
+            },
+            formatRatio(val) {
+                if (!val && val !== 0) return '0.00';
+                return Number(val).toFixed(2);
+            },
+            formatHighDiff(pct) {
+                if (pct === undefined || pct === null || pct === '') return '-';
+                const val = Number(pct);
+                if (isNaN(val)) return '-';
+                const sign = val > 0 ? '+' : '';
+                return `${sign}${val.toFixed(2)}%`;
+            },
+            formatCap(val) {
+                if (!val && val !== 0) return '-';
+                return Math.round(Number(val) / 100000000).toLocaleString();
+            },
+            getRsBadgeClass(rs) {
+                const val = Number(rs);
+                if (isNaN(val)) return 'badge-neutral badge-outline opacity-50';
+                if (val >= 90) return 'badge-success badge-outline border-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.2)]';
+                if (val >= 70) return 'badge-success badge-outline';
+                if (val <= 30) return 'badge-error badge-outline';
+                return 'badge-neutral badge-outline opacity-50';
+            }
+        });
+
+        if (window.Alpine) {
+            window.Alpine.data('stockDrawer', createStockDrawer);
+        } else {
+            document.addEventListener('alpine:init', () => {
+                window.Alpine.data('stockDrawer', createStockDrawer);
+            });
+        }
+    })();
+</script>
