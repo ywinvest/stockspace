@@ -78,7 +78,10 @@
             </div>
         </td>
         <td class="text-right">
-            <div class="font-mono font-semibold 
+            <div class="md:hidden font-mono font-bold text-[15px] text-base-content tabular-nums leading-tight">
+                {{ "{:,.0f}".format(stock.close) }}
+            </div>
+            <div class="font-mono font-semibold text-xs md:text-sm tabular-nums mt-0.5 md:mt-0
                 {% if stock.changes_ratio > 0 %} text-error
                 {% elif stock.changes_ratio < 0 %} text-info
                 {% else %} text-base-content/60 {% endif %}">

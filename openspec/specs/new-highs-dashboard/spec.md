@@ -40,7 +40,7 @@
 - **THEN** 해당 구간 종목만 즉시 필터링되고 `필터 초기화` 버튼 및 `표시 N 종목` 상태 바가 노출된다
 
 ### Requirement: Layer 2 Server-Rendered New-High Stock List with Icon-Only Card/Table View Toggle
-시스템은 2단 영역 우측 상단에 텍스트 없는 아이콘 전용 `카드` / `테이블` 보기 전환 버튼을 제공하고(`localStorage` 유지, 기본값 `카드`), 카드 뷰에서는 한글 배지(`역사적신고가` > `52주신고가`)와 4열 핵심 지표 그리드를, 테이블 뷰에서는 `/stock/rs`와 통일된 스타일(`ATH` > `52WH` 배지, `+`/`-` 부호 등락률, RS 아웃라인 배지, 데스크톱 9개 정렬 가능 컬럼 및 모바일 `<768px` 테이블 헤더 숨김 + `종목명`·`등락률(%)`·`RS` 3컬럼)을 표시해야 한다(SHALL).
+시스템은 2단 영역 우측 상단에 텍스트 없는 아이콘 전용 `카드` / `테이블` 보기 전환 버튼을 제공하고(`localStorage` 유지, 기본값 `카드`), 카드 뷰에서는 한글 배지(`역사적신고가` > `52주신고가`)와 4열 핵심 지표 그리드를, 테이블 뷰에서는 `/stock/rs`와 통일된 스타일(`ATH` > `52WH` 배지, `+`/`-` 부호 등락률, RS 아웃라인 배지, 데스크톱 9개 정렬 가능 컬럼 및 모바일 `<768px` 테이블 헤더 숨김 + `종목명`·`현재가/등락률(2줄 스택)`·`RS` 3컬럼)을 표시해야 한다(SHALL).
 
 #### Scenario: Switching between card grid and sortable RS-styled table view with active filters preserved
 - **WHEN** 사용자가 종목 섹션 우측 상단의 카드 또는 테이블 아이콘 버튼을 클릭하거나 테이블 뷰에서 컬럼 헤더 정렬을 클릭한다
