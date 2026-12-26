@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
+from app.crud.stock.rs import get_latest_rs_date, get_rs_table_data
 from app.deps import templates
-from app.crud.rs import get_rs_table_data
 
-router = APIRouter(prefix="/partials/stocks", tags=["rs"], include_in_schema=False)
+router = APIRouter(tags=["stock-rs"], include_in_schema=False)
 
+PAGE_CACHE_HEADERS = {
+    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"
+}
 DATED_PARTIAL_CACHE_HEADERS = {
     "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=86400"
 }
@@ -25,7 +28,19 @@ def _select_cache_headers(date: str | None, stocks: list[dict]) -> dict[str, str
     return LATEST_PARTIAL_CACHE_HEADERS
 
 
-@router.get("/rs", response_class=HTMLResponse)
+@router.get("/stock/rs", response_class=HTMLResponse)
+def stock_rs_dashboard(request: Request, date: str | None = None):
+    """종목 상대강도(RS) 대시보드 페이지 셸 서빙 (날짜별 캐시 키 분리를 위해 최신 거래일 주입)"""
+    resolved_date = date or get_latest_rs_date()
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/stock/rs.html",
+        context={"date": resolved_date},
+        headers=PAGE_CACHE_HEADERS,
+    )
+
+
+@router.get("/partials/stocks/rs", response_class=HTMLResponse)
 def get_rs_table(
     request: Request,
     date: str | None = None,
@@ -34,7 +49,7 @@ def get_rs_table(
     stocks = get_rs_table_data(date_str=date)
     return templates.TemplateResponse(
         request=request,
-        name="partials/table.html",
+        name="partials/stock/rs_table.html",
         context={"stocks": stocks},
         headers=_select_cache_headers(date, stocks),
     )

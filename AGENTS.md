@@ -60,14 +60,18 @@ stockspace/
 │   ├── models.py                    # SQLModel table & schema definitions
 │   ├── core/                        # Global configuration (config.py) & DB initialization (db.py)
 │   ├── crud/                        # Data access & domain business logic (Thin Routers, Fat CRUD)
+│   │   ├── market.py                # Market status queries & formatting
+│   │   └── stock/                   # Stock domain CRUD modules (e.g., rs.py)
 │   ├── routes/                      # HTTP Routing Layer
 │   │   ├── main.py                  # Aggregates views_router & api_router into root router
-│   │   ├── views/                   # SSR pages & HTMX HTML partials (include_in_schema=False)
+│   │   ├── views/                   # Feature-cohesive SSR pages & HTMX partials (include_in_schema=False)
+│   │   │   ├── market.py            # /market page + /partials/markets/status
+│   │   │   └── stock/               # Stock sub-menu routes (e.g., rs.py: /stock/rs + /partials/stocks/rs)
 │   │   └── api/                     # Versioned JSON REST API endpoints (/api/v1/*, OpenAPI)
 │   ├── templates/                   # Jinja2 SSR Templates
 │   │   ├── base.html                # Master layout (Tailwind v4 + DaisyUI v5 + HTMX + Alpine CDNs)
-│   │   ├── pages/                   # Full-page shells ({% extends "base.html" %})
-│   │   └── partials/                # Pure HTMX HTML fragments (NO <html>, <head>, or <body> tags)
+│   │   ├── pages/                   # Full-page shells ({% extends "base.html" %}, grouped by domain e.g. stock/)
+│   │   └── partials/                # Pure HTMX HTML fragments (grouped by domain e.g. stock/)
 │   └── static/                      # Static assets
 ├── tinybird/                        # Tinybird Python SDK (client.py, datasources/, pipes/)
 ├── scripts/                         # Standalone KRX data ingestion, backfilling & quant scripts
@@ -118,6 +122,8 @@ python scripts/ingest_daily_krx_adjusted_stocks.py
 ### 5.1 FastAPI Routing & Layer Separation (`routes/` vs `crud/`)
 - **Centralized Router Registration (`app/routes/main.py`)**:
   Declare `prefix` and `tags` on each sub-router, separate HTML/HTMX routes in `app/routes/views/` (`include_in_schema=False`) from JSON REST APIs in `app/routes/api/` (`/api/v1/*`, OpenAPI-documented), and aggregate them in `app/routes/main.py`.
+- **Feature-Cohesive View Modules**:
+  Co-locate each feature's full-page SSR shell and its HTMX partial endpoints in the same view module (e.g., `app/routes/views/market.py` owns `/market` + `/partials/markets/status`; `app/routes/views/stock/rs.py` owns `/stock/rs` + `/partials/stocks/rs`). Keep domain-level redirects in the domain package `__init__.py` (e.g., `app/routes/views/__init__.py` for `/` → `/market`, `app/routes/views/stock/__init__.py` for `/stock`, `/rs` → `/stock/rs`). When adding a new stock sub-menu, add matching files under `app/routes/views/stock/<menu>.py`, `app/crud/stock/<menu>.py`, `app/templates/pages/stock/<menu>.html`, and `app/templates/partials/stock/<menu>_*.html`.
 - **Annotated Dependencies (`app/deps.py`)**:
   Define reusable `Annotated` type aliases in `app/deps.py` (e.g., `SessionDep = Annotated[Session, Depends(get_session)]`) instead of repeating `Depends(...)` across route signatures.
 - **Thin Routers, Fat CRUD**:
@@ -130,8 +136,8 @@ python scripts/ingest_daily_krx_adjusted_stocks.py
 
 ### 5.2 Hypermedia Template Pattern (`pages/` vs `partials/`)
 - **App Shell + Lazy HTMX Partials**:
-  - Full pages in `templates/pages/*.html` extend `base.html` and render the layout shell immediately.
-  - Heavy data sections use `hx-get="/partials/..." hx-trigger="load" hx-indicator="#loading"` to asynchronously swap in HTML fragments from `templates/partials/*.html` (reserving `/api/*` for JSON REST APIs if needed in the future).
+  - Full pages in `templates/pages/` (grouped by domain subdirectory when a domain has sub-menus, e.g., `templates/pages/stock/rs.html`) extend `base.html` and render the layout shell immediately.
+  - Heavy data sections use `hx-get="/partials/..." hx-trigger="load" hx-indicator="#loading"` to asynchronously swap in HTML fragments from `templates/partials/` (e.g., `templates/partials/stock/rs_table.html`), reserving `/api/*` for JSON REST APIs.
 - **Partial Purity**:
   - Files in `templates/partials/` must be pure HTML fragments without `<!DOCTYPE html>`, `<html>`, `<head>`, or `<body>` tags.
 
