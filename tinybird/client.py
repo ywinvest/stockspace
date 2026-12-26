@@ -13,6 +13,8 @@ from tinybird.pipes import (
     latest_rs_date,
     all_rs_stocks,
     latest_market_indices,
+    new_high_stocks,
+    new_high_breadth_history,
 )
 
 # Load environment variables
@@ -29,6 +31,8 @@ tinybird = Tinybird({
         "latest_rs_date": latest_rs_date,
         "all_rs_stocks": all_rs_stocks,
         "latest_market_indices": latest_market_indices,
+        "new_high_stocks": new_high_stocks,
+        "new_high_breadth_history": new_high_breadth_history,
     },
     "base_url": (os.getenv("TINYBIRD_API_URL") or "https://api.ap-east-1.aws.tinybird.co").rstrip("/"),
     "token": os.getenv("TINYBIRD_TOKEN"),
