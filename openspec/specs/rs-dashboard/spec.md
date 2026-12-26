@@ -7,14 +7,14 @@
 ## Requirements
 
 ### Requirement: RS Dashboard Routing, Lazy Loading, and Caching
-시스템은 `/rs` 및 `/stock` 접근을 정규 경로 `/stock/rs`로 리다이렉트해야 하며(SHALL), 페이지 셸(`/stock/rs`)과 HTMX 테이블 파셜(`/api/stock/rs-table`)에 차등 엣지 캐싱을 적용해야 한다(MUST).
+시스템은 `/rs` 및 `/stock` 접근을 정규 경로 `/stock/rs`로 리다이렉트해야 하며(SHALL), 페이지 셸(`/stock/rs`)과 HTMX 테이블 파셜(`/partials/stocks/rs`)에 차등 엣지 캐싱을 적용해야 한다(MUST).
 
 #### Scenario: Legacy route redirect preserving date query
 - **WHEN** 사용자가 `/rs` 또는 `/stock`(선택적 `?date=YYYY-MM-DD` 포함)으로 접속한다
 - **THEN** 시스템은 동일한 `date` 쿼리 파라미터를 유지한 채 `/stock/rs`로 HTTP 307 리다이렉트한다
 
 #### Scenario: Asynchronous HTMX table loading and cache headers
-- **WHEN** `/stock/rs` 페이지가 로드되어 `GET /api/stock/rs-table`을 호출한다
+- **WHEN** `/stock/rs` 페이지가 로드되어 `GET /partials/stocks/rs`를 호출한다
 - **THEN** 페이지 셸은 최신 거래일을 `date`로 주입하고 `Cache-Control: public, s-maxage=300, stale-while-revalidate=600`을 반환하며, 테이블 파셜은 `date`가 명시된 비어 있지 않은 응답에 `Cache-Control: public, s-maxage=43200, stale-while-revalidate=86400`, `date` 미지정 최신 응답에 `s-maxage=300, stale-while-revalidate=600`, 빈 응답에 `no-store` 헤더와 함께 스팩·우선주가 제외된 종목 행 목록을 반환한다
 
 ### Requirement: Trade Date Selection and Effective Date Sync
@@ -26,7 +26,7 @@
 
 #### Scenario: User selects a specific historical date
 - **WHEN** 사용자가 날짜 선택기에서 특정 날짜(`YYYY-MM-DD`)를 변경한다
-- **THEN** HTMX가 `/api/stock/rs-table?date=YYYY-MM-DD`로 테이블 영역만 교체하고 브라우저 URL을 갱신하며, 해당일 데이터가 없으면 `"데이터가 없습니다."` 빈 상태를 표시한다
+- **THEN** HTMX가 `/partials/stocks/rs?date=YYYY-MM-DD`로 테이블 영역만 교체하고 브라우저 URL을 갱신하며, 해당일 데이터가 없으면 `"데이터가 없습니다."` 빈 상태를 표시한다
 
 ### Requirement: Responsive RS Table Columns and Unified Breakout Badges
 시스템은 데스크톱에서 12개 지표 컬럼을, 모바일(`768px` 미만)에서 핵심 3개 컬럼(`종목명`, `등락률(%)`, `RS`)을 표시하고, 종목명 옆에 배타적 우선순위의 신고가 배지(`ATH` > `52WH`)를 렌더링해야 한다(SHALL).

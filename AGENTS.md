@@ -34,7 +34,7 @@ This repository standardizes on the backend architecture of **[`fastapi/full-sta
 |---|---|---|
 | **Backend Framework** | FastAPI (Python 3.13) | App entrypoint (`app/main.py` / `main.py`) |
 | **Server Templates** | Jinja2 | `templates/base.html`, `pages/`, `partials/` |
-| **Hypermedia (Server UI)** | HTMX | Partial HTML swapping via `/api/*` endpoints |
+| **Hypermedia (Server UI)** | HTMX | Partial HTML swapping via `/partials/*` endpoints (`include_in_schema=False`) |
 | **Client-Side State** | Alpine.js 3.x | Strictly for browser-local UI state (drawers, dropdowns, filter chips, theme) |
 | **Styling & UI Components** | Tailwind CSS v4 (Browser CDN) + DaisyUI v5 | Zero-build CDN setup in `templates/base.html` |
 | **Analytical Data Engine** | Tinybird (`tinybird-sdk` / ClickHouse) | Primary read engine for web dashboards (`tinybird/datasources/`, `tinybird/pipes/`) |
@@ -129,7 +129,7 @@ python scripts/ingest_daily_krx_adjusted_stocks.py
 ### 5.2 Hypermedia Template Pattern (`pages/` vs `partials/`)
 - **App Shell + Lazy HTMX Partials**:
   - Full pages in `templates/pages/*.html` extend `base.html` and render the layout shell immediately.
-  - Heavy data sections use `hx-get="/api/..." hx-trigger="load" hx-indicator="#loading"` to asynchronously swap in HTML fragments from `templates/partials/*.html`.
+  - Heavy data sections use `hx-get="/partials/..." hx-trigger="load" hx-indicator="#loading"` to asynchronously swap in HTML fragments from `templates/partials/*.html` (reserving `/api/*` for JSON REST APIs if needed in the future).
 - **Partial Purity**:
   - Files in `templates/partials/` must be pure HTML fragments without `<!DOCTYPE html>`, `<html>`, `<head>`, or `<body>` tags.
 

@@ -4,7 +4,7 @@ from fastapi.responses import HTMLResponse
 from app.api.deps import templates
 from app.crud.rs import get_rs_table_data
 
-router = APIRouter(prefix="/api/stock", tags=["rs"])
+router = APIRouter(prefix="/partials/stocks", tags=["rs"], include_in_schema=False)
 
 DATED_PARTIAL_CACHE_HEADERS = {
     "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=86400"
@@ -25,7 +25,7 @@ def _select_cache_headers(date: str | None, stocks: list[dict]) -> dict[str, str
     return LATEST_PARTIAL_CACHE_HEADERS
 
 
-@router.get("/rs-table", response_class=HTMLResponse)
+@router.get("/rs", response_class=HTMLResponse)
 def get_rs_table(
     request: Request,
     date: str | None = None,

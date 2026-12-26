@@ -4,7 +4,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.api.deps import templates
 from app.crud.rs import get_latest_rs_date
 
-router = APIRouter(tags=["views"])
+router = APIRouter(tags=["views"], include_in_schema=False)
 
 PAGE_CACHE_HEADERS = {
     "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"

@@ -7,14 +7,14 @@
 ## Requirements
 
 ### Requirement: Market Dashboard Routing and Edge Caching
-시스템은 루트 경로(`/`) 요청을 `/market`으로 리다이렉트해야 하며(SHALL), 시장 대시보드 앱 셸(`/market`)과 HTMX 상태 파셜(`/api/market-status`) 응답에 엣지 캐싱 헤더를 적용해야 한다(MUST).
+시스템은 루트 경로(`/`) 요청을 `/market`으로 리다이렉트해야 하며(SHALL), 시장 대시보드 앱 셸(`/market`)과 HTMX 상태 파셜(`/partials/markets/status`) 응답에 엣지 캐싱 헤더를 적용해야 한다(MUST).
 
 #### Scenario: Root path redirect to market dashboard
 - **WHEN** 사용자가 `GET /` 경로로 접속한다
 - **THEN** 시스템은 `GET /market`으로 HTTP 307 리다이렉트 응답을 반환한다
 
 #### Scenario: Market shell and HTMX partial edge caching
-- **WHEN** 클라이언트가 `GET /market` 또는 `GET /api/market-status`를 요청한다
+- **WHEN** 클라이언트가 `GET /market` 또는 `GET /partials/markets/status`를 요청한다
 - **THEN** 시스템은 `Cache-Control: public, s-maxage=300, stale-while-revalidate=600` 헤더와 함께 렌더링된 HTML을 반환한다
 
 ### Requirement: Market Trend Signal Classification
