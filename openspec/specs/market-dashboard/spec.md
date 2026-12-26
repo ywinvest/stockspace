@@ -15,7 +15,7 @@
 
 #### Scenario: Market shell and HTMX partial edge caching
 - **WHEN** 클라이언트가 `GET /market` 또는 `GET /api/market-status`를 요청한다
-- **THEN** 시스템은 `Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400` 헤더와 함께 렌더링된 HTML을 반환한다
+- **THEN** 시스템은 `Cache-Control: public, s-maxage=300, stale-while-revalidate=600` 헤더와 함께 렌더링된 HTML을 반환한다
 
 ### Requirement: Market Trend Signal Classification
 시스템은 KOSPI와 KOSDAQ 각각의 최신 일봉 지표(`close`, `ma5`, `ma20`, `adx`=`adx14`, `di`=`+DI > -DI`)를 기준으로 시장 신호를 `green`(양호🟢), `yellow`(주의🟡), `red`(경고🔴) 중 하나로 분류하고 직전 거래일 대비 유지·전환 상태를 산출해야 한다(SHALL).

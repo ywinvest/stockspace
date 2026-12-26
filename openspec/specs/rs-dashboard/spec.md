@@ -15,7 +15,7 @@
 
 #### Scenario: Asynchronous HTMX table loading and cache headers
 - **WHEN** `/stock/rs` 페이지가 로드되어 `GET /api/stock/rs-table`을 호출한다
-- **THEN** 페이지 셸은 `s-maxage=3600`, 테이블 파셜은 `Cache-Control: public, s-maxage=43200, stale-while-revalidate=86400` 헤더와 함께 스팩·우선주가 제외된 종목 행 목록을 반환한다
+- **THEN** 페이지 셸은 최신 거래일을 `date`로 주입하고 `Cache-Control: public, s-maxage=300, stale-while-revalidate=600`을 반환하며, 테이블 파셜은 `date`가 명시된 비어 있지 않은 응답에 `Cache-Control: public, s-maxage=43200, stale-while-revalidate=86400`, `date` 미지정 최신 응답에 `s-maxage=300, stale-while-revalidate=600`, 빈 응답에 `no-store` 헤더와 함께 스팩·우선주가 제외된 종목 행 목록을 반환한다
 
 ### Requirement: Trade Date Selection and Effective Date Sync
 시스템은 `date` 파라미터 미지정 시 데이터가 존재하는 최신 거래일을 자동 조회해 날짜 입력기와 동기화하고, 날짜 변경 시 부분 갱신과 URL 히스토리 업데이트를 수행해야 한다(SHALL).

@@ -1,22 +1,24 @@
 from tinybird.client import tinybird
 
 
+def get_latest_rs_date() -> str | None:
+    """Tinybird에서 RS 데이터가 존재하는 최신 거래일(YYYY-MM-DD)을 조회합니다."""
+    try:
+        date_res = tinybird.latest_rs_date.query()
+        if date_res.get("data") and len(date_res["data"]) > 0:
+            return date_res["data"][0]["date"]
+    except Exception as e:
+        print(f"Tinybird query failed for latest date: {e}")
+    return None
+
+
 def get_rs_table_data(date_str: str | None = None) -> list[dict]:
     """
     RS 데이터를 Tinybird에서 조회하고 템플릿 렌더링에 맞게 반환합니다.
     """
-    if date_str:
-        target_date = date_str
-    else:
-        try:
-            date_res = tinybird.latest_rs_date.query()
-            if date_res.get("data") and len(date_res["data"]) > 0:
-                target_date = date_res["data"][0]["date"]
-            else:
-                return []
-        except Exception as e:
-            print(f"Tinybird query failed for latest date: {e}")
-            return []
+    target_date = date_str or get_latest_rs_date()
+    if not target_date:
+        return []
 
     try:
         res = tinybird.all_rs_stocks.query({"target_date": target_date})
