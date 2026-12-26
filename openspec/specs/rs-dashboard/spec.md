@@ -55,7 +55,7 @@
 - **THEN** 테이블 헤더(`thead`)는 숨김 처리되고 `종목명`(코드 및 돌파 배지 포함), `현재가·등락률`(2줄 스택), `RS` 3개 컬럼만 표시되며 나머지 보조 컬럼은 숨김 처리된다
 
 ### Requirement: Client-Side Tokenized Search, Facet Filtering, Sorting, and Infinite Scroll
-시스템은 로드된 전체 종목 행에 대해 서버 재요청 없이 토큰화 검색창(종목명·코드)과 패싯 필터(`시장`, `시가총액`, `신고가`), 12개 컬럼 정렬, 50개 단위 무한 스크롤을 제공해야 한다(SHALL).
+시스템은 로드된 전체 종목 행에 대해 서버 재요청 없이 토큰화 검색창(종목명·코드), 테이블 상단 시장 탭(`전체`/`코스피`/`코스닥`), 패싯 필터(`시가총액`, `신고가`), 12개 컬럼 정렬, 50개 단위 무한 스크롤을 제공해야 한다(SHALL).
 
 #### Scenario: Default 200B KRW market cap filter on load
 - **WHEN** 사용자가 `/stock/rs` 대시보드를 처음 로드한다
