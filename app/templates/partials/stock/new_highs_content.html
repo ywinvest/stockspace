@@ -325,7 +325,7 @@
         </div>
 
         <!-- Table View (Unified with RS Ranking table styling & mobile 3-column layout) -->
-        <div class="card bg-base-100 border border-base-200 rounded-xl shadow-sm overflow-hidden" x-show="visibleCount > 0 && viewMode === 'table'" x-cloak>
+        <div class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-base-200 rounded-none md:rounded-xl shadow-none md:shadow-sm overflow-hidden" x-show="visibleCount > 0 && viewMode === 'table'" x-cloak>
             <div class="overflow-x-auto">
                 <table class="table table-zebra w-full text-sm">
                     <thead class="hidden md:table-header-group text-xs uppercase select-none">
@@ -373,7 +373,7 @@
                             data-amount="{{ s.amount }}"
                             x-show="matches({{ 'true' if s.is_all_time_high else 'false' }}, '{{ s.market }}', {{ s.amount }}, {{ s.marcap }})"
                             @click="$dispatch('open-stock-drawer', {{ s.drawer_payload|tojson|forceescape }})">
-                            <td>
+                            <td class="pl-4 sm:pl-6 pr-2 md:px-4">
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <span class="font-bold text-base-content text-[15px] tracking-tight">{{ s.name }}</span>
                                     {% if s.is_all_time_high %}
@@ -389,7 +389,7 @@
                                     {{ "{:,.0f}".format(s.close) }}
                                 </div>
                             </td>
-                            <td class="text-right">
+                            <td class="text-right px-2 md:px-4">
                                 <div class="md:hidden font-mono font-bold text-[15px] text-base-content tabular-nums leading-tight">
                                     {{ "{:,.0f}".format(s.close) }}
                                 </div>
@@ -397,7 +397,7 @@
                                     {% if s.changes_ratio > 0 %}+{% endif %}{{ "%.2f"|format(s.changes_ratio) }}%
                                 </div>
                             </td>
-                            <td class="text-right">
+                            <td class="text-right pl-2 pr-4 sm:pr-6 md:px-4">
                                 <div class="badge badge-sm font-extrabold shadow-sm p-3
                                     {% if s.rs >= 90 %} badge-success badge-outline border-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.2)]
                                     {% elif s.rs >= 70 %} badge-success badge-outline
