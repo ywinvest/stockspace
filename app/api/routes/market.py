@@ -4,14 +4,14 @@ from fastapi.responses import HTMLResponse
 from app.api.deps import templates
 from app.crud.market import get_market_dashboard_data
 
-router = APIRouter(prefix="/api", tags=["market"])
+router = APIRouter(prefix="/partials/markets", tags=["market"], include_in_schema=False)
 
 PARTIAL_CACHE_HEADERS = {
     "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"
 }
 
 
-@router.get("/market-status", response_class=HTMLResponse)
+@router.get("/status", response_class=HTMLResponse)
 def market_status(request: Request):
     """HTMX 요청을 받아 KOSPI/KOSDAQ 시장 상태 및 RS Top 5 파셜을 렌더링"""
     context = get_market_dashboard_data()
