@@ -11,17 +11,55 @@ all_rs_stocks = define_endpoint(
         "nodes": [
             node(
                 {
+                    "name": "filtered_stocks",
+                    "sql": """
+                        SELECT
+                            code,
+                            name,
+                            market,
+                            close,
+                            changes,
+                            changes_ratio,
+                            marcap,
+                            amount
+                        FROM krx_daily_stocks
+                        WHERE date = {{Date(target_date)}}
+                          AND NOT match(name, '.*스팩.*')
+                          AND NOT match(code, '.*[579KLMNO]$')
+                    """,
+                }
+            ),
+            node(
+                {
+                    "name": "filtered_adjusted",
+                    "sql": """
+                        SELECT
+                            code,
+                            rs,
+                            rs_1m,
+                            rs_3m,
+                            rs_6m,
+                            rs_12m,
+                            prev_high_52w,
+                            prev_high_all_time
+                        FROM krx_daily_adjusted_stocks
+                        WHERE date = {{Date(target_date)}}
+                    """,
+                }
+            ),
+            node(
+                {
                     "name": "joined_and_filtered",
                     "sql": """
-                        SELECT 
-                            s.name as name, 
-                            s.code as code, 
+                        SELECT
+                            s.name as name,
+                            s.code as code,
                             s.market as market,
-                            s.close as close, 
+                            s.close as close,
                             s.changes as changes,
-                            s.changes_ratio as changes_ratio, 
-                            s.marcap as marcap, 
-                            s.amount as amount, 
+                            s.changes_ratio as changes_ratio,
+                            s.marcap as marcap,
+                            s.amount as amount,
                             i.rs as rs,
                             i.rs_1m as rs_1m,
                             i.rs_3m as rs_3m,
@@ -29,23 +67,20 @@ all_rs_stocks = define_endpoint(
                             i.rs_12m as rs_12m,
                             i.prev_high_52w as prev_high_52w,
                             i.prev_high_all_time as prev_high_all_time
-                        FROM krx_daily_stocks s
-                        JOIN krx_daily_adjusted_stocks i 
-                          ON s.code = i.code AND s.date = i.date
-                        WHERE s.date = {{Date(target_date)}}
-                          AND NOT match(s.name, '.*스팩.*')
-                          AND NOT match(s.code, '.*[579KLMNO]$')
-                        ORDER BY 
-                            i.rs DESC, 
-                            i.rs_1m DESC, 
-                            i.rs_3m DESC, 
-                            i.rs_6m DESC, 
+                        FROM filtered_stocks s
+                        ANY INNER JOIN filtered_adjusted i
+                          ON s.code = i.code
+                        ORDER BY
+                            i.rs DESC,
+                            i.rs_1m DESC,
+                            i.rs_3m DESC,
+                            i.rs_6m DESC,
                             i.rs_12m DESC,
                             s.marcap DESC
                         LIMIT 5000
                     """,
                 }
-            )
+            ),
         ],
         "output": {
             "name": t.string(),
