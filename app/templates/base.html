@@ -38,6 +38,34 @@
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>
+        /* TechTrader Official Palette Theme Overrides (DaisyUI v5) */
+        :root,
+        [data-theme="light"] {
+            --color-base-100: #FFFDFA;
+            --color-base-200: #F7F1E5;
+            --color-base-300: #E8DFCE;
+            --color-base-content: #283C54;
+            --color-primary: #A46840;
+            --color-primary-content: #FFFDFA;
+            --color-accent: #DBB186;
+            --color-accent-content: #283C54;
+            --color-neutral: #283C54;
+            --color-neutral-content: #F7F1E5;
+        }
+
+        [data-theme="dark"] {
+            --color-base-100: #182230;
+            --color-base-200: #111822;
+            --color-base-300: #263447;
+            --color-base-content: #F4EEE3;
+            --color-primary: #DBB186;
+            --color-primary-content: #182230;
+            --color-accent: #E8CFAF;
+            --color-accent-content: #182230;
+            --color-neutral: #223042;
+            --color-neutral-content: #F4EEE3;
+        }
+
         [x-cloak] { display: none !important; }
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -111,97 +139,97 @@
             }
         }
     </style>
-    <link rel="icon" type="image/png" href="/static/stockspace_logo_transparent.png">
+    <link rel="icon" type="image/png" href="/static/stockspace_logo_transparent.png?v=6">
 </head>
 <body class="bg-base-200 text-base-content min-h-screen pb-20 md:pb-0 relative">
     <!-- Navbar -->
-    <div class="navbar site-navbar bg-base-100 shadow-sm sticky top-0 z-50">
-        <div class="navbar-start">
-            <a href="/" class="btn btn-ghost text-xl gap-2">
-                <img src="/static/stockspace_logo_transparent.png" alt="Stockspace Logo" class="h-8 w-8 drop-shadow-md transform transition-transform hover:scale-105">
-                <span class="font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-indigo-500 to-cyan-400">stockspace</span>
-                <span class="badge badge-sm badge-info badge-outline font-bold">beta</span>
-            </a>
-            <div class="hidden md:flex ml-2">
-                <ul class="menu menu-horizontal px-1 font-semibold items-center gap-1">
-                    <li><a href="/market" class="{% if '/market' in request.url.path %}active{% endif %}">시장</a></li>
-                    <li>
-                        <div class="dropdown dropdown-hover dropdown-bottom p-0">
-                            <a href="/stock/rs" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/stock' in request.url.path %}active{% endif %}">
-                                <span>종목</span>
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                </svg>
-                            </a>
-                            <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
-                                <li>
-                                    <a href="/stock/rs" class="{% if '/stock/rs' in request.url.path %}active font-bold{% endif %}">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                                        </svg>
-                                        RS 랭킹
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="/stock/new-highs" class="{% if '/stock/new-highs' in request.url.path %}active font-bold{% endif %}">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 19l5.5-10L13 15l3-4.5L21 19H3z" />
-                                        </svg>
-                                        신고가
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-                    </li>
-                </ul>
-            </div>
-        </div>
-        <div class="navbar-center hidden md:flex">
-        </div>
-        <div class="navbar-end">
-            <div class="dropdown dropdown-end" x-data="{ 
-                theme: localStorage.theme || 'system',
-                setTheme(val) {
-                    this.theme = val;
-                    if (val === 'system') {
-                        localStorage.removeItem('theme');
-                        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                            document.documentElement.setAttribute('data-theme', 'dark');
-                        } else {
-                            document.documentElement.setAttribute('data-theme', 'light');
-                        }
-                    } else {
-                        localStorage.theme = val;
-                        document.documentElement.setAttribute('data-theme', val);
-                    }
-                }
-            }">
-                <div tabindex="0" role="button" class="btn btn-ghost btn-circle">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                    </svg>
+    <header class="site-navbar bg-base-100 shadow-sm sticky top-0 z-50 h-16 flex items-center">
+        <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+            <div class="flex items-center">
+                <a href="/" class="inline-flex items-center gap-2 text-xl py-1 -ml-0.5 hover:opacity-85 transition-opacity">
+                    <img src="/static/stockspace_logo_transparent.png?v=6" alt="Stockspace Logo" class="h-8 w-8 transform transition-transform hover:scale-105">
+                    <span class="font-extrabold tracking-tight text-base-content">stockspace</span>
+                    <span class="badge badge-sm badge-primary badge-outline font-bold">beta</span>
+                </a>
+                <div class="hidden md:flex ml-4">
+                    <ul class="menu menu-horizontal px-1 font-semibold items-center gap-1">
+                        <li><a href="/market" class="{% if '/market' in request.url.path %}active{% endif %}">시장</a></li>
+                        <li>
+                            <div class="dropdown dropdown-hover dropdown-bottom p-0">
+                                <a href="/stock/rs" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/stock' in request.url.path %}active{% endif %}">
+                                    <span>종목</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </a>
+                                <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
+                                    <li>
+                                        <a href="/stock/rs" class="{% if '/stock/rs' in request.url.path %}active font-bold{% endif %}">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                                            </svg>
+                                            RS 랭킹
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="/stock/new-highs" class="{% if '/stock/new-highs' in request.url.path %}active font-bold{% endif %}">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 19l5.5-10L13 15l3-4.5L21 19H3z" />
+                                            </svg>
+                                            신고가
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </li>
+                    </ul>
                 </div>
-                <ul tabindex="0" class="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box w-36">
-                    <li><a @click="setTheme('light')" :class="{ 'active': theme === 'light' }">Light</a></li>
-                    <li><a @click="setTheme('dark')" :class="{ 'active': theme === 'dark' }">Dark</a></li>
-                    <li><a @click="setTheme('system')" :class="{ 'active': theme === 'system' }">System</a></li>
-                </ul>
+            </div>
+            <div class="flex items-center">
+                <div class="dropdown dropdown-end" x-data="{ 
+                    theme: localStorage.theme || 'system',
+                    setTheme(val) {
+                        this.theme = val;
+                        if (val === 'system') {
+                            localStorage.removeItem('theme');
+                            if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                                document.documentElement.setAttribute('data-theme', 'dark');
+                            } else {
+                                document.documentElement.setAttribute('data-theme', 'light');
+                            }
+                        } else {
+                            localStorage.theme = val;
+                            document.documentElement.setAttribute('data-theme', val);
+                        }
+                    }
+                }">
+                    <div tabindex="0" role="button" class="btn btn-ghost btn-circle -mr-2">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                    <ul tabindex="0" class="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box w-36">
+                        <li><a @click="setTheme('light')" :class="{ 'active': theme === 'light' }">Light</a></li>
+                        <li><a @click="setTheme('dark')" :class="{ 'active': theme === 'dark' }">Dark</a></li>
+                        <li><a @click="setTheme('system')" :class="{ 'active': theme === 'system' }">System</a></li>
+                    </ul>
+                </div>
             </div>
         </div>
-    </div>
+    </header>
 
 {% block content %}{% endblock %}
 
     <!-- Mobile Bottom Navigation Bar -->
     <div class="dock mobile-dock md:hidden z-50 bg-base-100/80 backdrop-blur-xl border-t border-base-200" style="padding-bottom: env(safe-area-inset-bottom);">
-        <a href="/market" class="{% if '/market' in request.url.path %}dock-active text-info{% endif %}">
+        <a href="/market" class="{% if '/market' in request.url.path %}dock-active text-primary{% endif %}">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
             </svg>
             <span class="dock-label text-[10px]">시장</span>
         </a>
-        <a href="/stock/rs" class="{% if '/stock' in request.url.path %}dock-active text-info{% endif %}">
+        <a href="/stock/rs" class="{% if '/stock' in request.url.path %}dock-active text-primary{% endif %}">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
             </svg>
