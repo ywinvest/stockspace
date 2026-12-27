@@ -15,7 +15,7 @@
         </nav>
 
         {% if date_hx_get %}
-        <div class="shrink-0 flex items-center py-1.5 w-[134px] sm:w-[142px]">
+        <div class="shrink-0 flex items-center py-1.5 w-[112px] sm:w-[126px]">
             <input type="date"
                    id="domain-date-input"
                    name="date"
@@ -24,7 +24,6 @@
                    hx-get="{{ date_hx_get }}"
                    hx-target="{{ date_hx_target }}"
                    hx-indicator="{{ date_hx_indicator }}"
-                   onclick="try{this.showPicker();}catch(e){}"
                    class="input input-sm bg-base-100 border-base-300 w-full shadow-xs text-xs sm:text-sm tracking-tighter px-2 cursor-pointer relative">
         </div>
         {% endif %}
