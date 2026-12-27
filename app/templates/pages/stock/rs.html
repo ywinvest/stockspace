@@ -248,32 +248,6 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const searchInput = document.getElementById('searchInput');
-            const dateInput = document.querySelector('input[type="date"][name="date"]');
-            
-            // Check if backend provided a date via query param, otherwise use local today
-            const urlDate = "{{ date if date else '' }}";
-            
-            if (urlDate) {
-                dateInput.value = urlDate;
-            } else if (dateInput && !dateInput.value) {
-                const now = new Date();
-                const year = now.getFullYear();
-                const month = String(now.getMonth() + 1).padStart(2, '0');
-                const day = String(now.getDate()).padStart(2, '0');
-                dateInput.value = `${year}-${month}-${day}`;
-            }
-            
-            // Sync URL when date is changed
-            if (dateInput) {
-                dateInput.addEventListener('change', (e) => {
-                    if (e.target.value) {
-                        const newUrl = new URL(window.location);
-                        newUrl.searchParams.set('date', e.target.value);
-                        window.history.pushState({}, '', newUrl);
-                    }
-                });
-            }
-            
             let currentSortCol = 'rs_rank';
             let currentSortOrder = 'asc';
 
