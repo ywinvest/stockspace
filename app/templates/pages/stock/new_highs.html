@@ -90,18 +90,7 @@
                         this.sortOrder = (col === 'name' || col === 'market') ? 'asc' : 'desc';
                     }
                     const tbody = document.getElementById('new-highs-table-body');
-                    if (!tbody) return;
-                    const rows = Array.from(tbody.querySelectorAll('tr.stock-row'));
-                    const dir = this.sortOrder === 'asc' ? 1 : -1;
-                    rows.sort((a, b) => {
-                        const va = a.dataset[col] ?? '';
-                        const vb = b.dataset[col] ?? '';
-                        if (col === 'name' || col === 'market') {
-                            return va.localeCompare(vb, 'ko') * dir;
-                        }
-                        return (Number(va || 0) - Number(vb || 0)) * dir;
-                    });
-                    rows.forEach((r) => tbody.appendChild(r));
+                    window.TableSort.sortTbodyRows(tbody, col, this.sortOrder);
                 },
                 toggleMarket(m) {
                     this.market = this.market === m ? '' : m;
