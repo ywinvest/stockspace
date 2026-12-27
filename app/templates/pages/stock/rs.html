@@ -251,7 +251,7 @@
             let currentSortCol = 'rs_rank';
             let currentSortOrder = 'asc';
 
-            window.handleSort = function(col) {
+            function handleSort(col) {
                 if (currentSortCol === col) {
                     currentSortOrder = currentSortOrder === 'asc' ? 'desc' : 'asc';
                 } else {
@@ -259,7 +259,7 @@
                     currentSortOrder = 'asc';
                 }
                 applyFiltersAndSort();
-            };
+            }
 
             let allRows = [];
             let filteredRows = [];
@@ -313,36 +313,7 @@
                 }
 
                 // Sorting
-                filteredRows.sort((a, b) => {
-                    let valA = a.dataset[currentSortCol];
-                    let valB = b.dataset[currentSortCol];
-
-                    // Handle empty values (push to bottom)
-                    const isEmptyA = !valA || valA === 'None' || valA.trim() === '';
-                    const isEmptyB = !valB || valB === 'None' || valB.trim() === '';
-                    
-                    if (isEmptyA && !isEmptyB) return 1;
-                    if (!isEmptyA && isEmptyB) return -1;
-                    if (isEmptyA && isEmptyB) return 0;
-
-                    const numA = parseFloat(valA);
-                    const numB = parseFloat(valB);
-                    const isNumA = !isNaN(numA) && isFinite(valA);
-                    const isNumB = !isNaN(numB) && isFinite(valB);
-
-                    if (isNumA && isNumB) {
-                        if (numA < numB) return currentSortOrder === 'asc' ? -1 : 1;
-                        if (numA > numB) return currentSortOrder === 'asc' ? 1 : -1;
-                        return 0;
-                    }
-
-                    // Fallback to string sort
-                    valA = String(valA);
-                    valB = String(valB);
-                    if (valA < valB) return currentSortOrder === 'asc' ? -1 : 1;
-                    if (valA > valB) return currentSortOrder === 'asc' ? 1 : -1;
-                    return 0;
-                });
+                window.TableSort.sortRowsByDataset(filteredRows, currentSortCol, currentSortOrder);
 
                 // Reset pagination and render
                 currentPage = 1;
@@ -442,10 +413,15 @@
             searchInput.addEventListener('input', applyFiltersAndSort);
             window.addEventListener('alpine-filters-updated', applyFiltersAndSort);
 
-            // Add click listener for rows (Event Delegation)
+            // Add click listener for sortable headers and rows (Event Delegation)
             const tableContainer = document.getElementById('rs-table-container');
             if (tableContainer) {
                 tableContainer.addEventListener('click', (e) => {
+                    const sortHeader = e.target.closest('th[data-sort]');
+                    if (sortHeader) {
+                        handleSort(sortHeader.dataset.sort);
+                        return;
+                    }
                     const row = e.target.closest('.stock-row');
                     if (row) {
                         const data = { ...row.dataset };
