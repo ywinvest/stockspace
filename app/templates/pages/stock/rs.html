@@ -90,11 +90,14 @@
                                 </button>
                             </div>
 
-                            <!-- New High Filter Button -->
+                            <!-- New High Toggle Button -->
                             <div class="shrink-0">
-                                <button type="button" class="btn bg-base-200 shadow-sm" :class="{ 'border-primary text-primary': openMenu === 'new_high' || filters.new_high.length > 0 }" @click="toggleMenu('new_high')">
+                                <button type="button"
+                                        class="btn shadow-sm"
+                                        :class="filters.new_high ? 'btn-primary' : 'bg-base-200'"
+                                        :aria-pressed="filters.new_high"
+                                        @click="toggleNewHigh()">
                                     신고가
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform duration-200" :class="{ 'rotate-180': openMenu === 'new_high' }" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                                 </button>
                             </div>
                         </div>
@@ -111,14 +114,6 @@
                             <div class="flex flex-wrap gap-2">
                                 <template x-for="opt in marcapOptions" :key="opt.value">
                                     <button class="btn btn-sm rounded-full" :class="filters.marcap.includes(opt.value) ? 'btn-primary' : 'btn-ghost border border-base-300 bg-base-100'" @click="toggleFilter('marcap', opt.value)" x-text="opt.label"></button>
-                                </template>
-                            </div>
-                        </template>
-
-                        <template x-if="openMenu === 'new_high'">
-                            <div class="flex flex-wrap gap-2">
-                                <template x-for="opt in newHighOptions" :key="opt.value">
-                                    <button class="btn btn-sm rounded-full" :class="filters.new_high.includes(opt.value) ? 'btn-primary' : 'btn-ghost border border-base-300 bg-base-100'" @click="toggleFilter('new_high', opt.value)" x-text="opt.label"></button>
                                 </template>
                             </div>
                         </template>
@@ -168,7 +163,7 @@
 
     <!-- Facet Filter State (Alpine) -->
     <script>
-        window.alpineFilters = { market: [], marcap: [], new_high: [] };
+        window.alpineFilters = { market: [], marcap: [], new_high: false };
         
         document.addEventListener('alpine:init', () => {
             Alpine.data('facetFilters', () => ({
@@ -176,7 +171,7 @@
                 filters: {
                     market: [],
                     marcap: [],
-                    new_high: []
+                    new_high: false
                 },
                 marketTabs: [
                     { value: '', label: '전체' },
@@ -193,16 +188,12 @@
                     { value: '5000', label: '5천억 이상' },
                     { value: '10000', label: '1조 이상' }
                 ],
-                newHighOptions: [
-                    { value: '52w', label: '52주 신고가 (52WH)' },
-                    { value: 'all_time', label: '역사적 신고가 (ATH)' }
-                ],
                 init() {
                     // Set default selected for market (empty means all markets)
                     this.filters.market = [];
                     // 기본적으로 2천억 이상 필터 적용
                     this.filters.marcap = ['2000'];
-                    this.filters.new_high = [];
+                    this.filters.new_high = false;
                     window.alpineFilters = this.filters;
                     
                     this.$watch('filters', (val) => {
@@ -225,6 +216,9 @@
                 toggleMenu(menu) {
                     this.openMenu = this.openMenu === menu ? null : menu;
                 },
+                toggleNewHigh() {
+                    this.filters.new_high = !this.filters.new_high;
+                },
                 toggleFilter(category, value) {
                     if (this.filters[category].includes(value)) {
                         this.filters[category] = [];
@@ -243,10 +237,6 @@
                     this.filters.marcap.forEach(val => {
                         const opt = this.marcapOptions.find(o => o.value === val);
                         if(opt) chips.push({ category: 'marcap', value: val, label: opt.label });
-                    });
-                    this.filters.new_high.forEach(val => {
-                        const opt = this.newHighOptions.find(o => o.value === val);
-                        if(opt) chips.push({ category: 'new_high', value: val, label: opt.label });
                     });
                     return chips;
                 }
@@ -309,7 +299,7 @@
                 // Read from Alpine state
                 const activeMarkets = window.alpineFilters.market || [];
                 const activeMarcaps = window.alpineFilters.marcap || [];
-                const activeNewHighs = window.alpineFilters.new_high || [];
+                const isNewHighOnly = Boolean(window.alpineFilters.new_high);
                 
                 // For market cap, we find the minimum selected threshold
                 let minMarcap = 0;
@@ -334,11 +324,7 @@
 
                     const matchSearch = rowName.includes(search) || rowCode.includes(search);
                     const matchMarcap = minMarcap === 0 || rowMarcap >= minMarcap;
-                    const matchNewHigh = activeNewHighs.length === 0 || activeNewHighs.some(h => {
-                        if (h === 'all_time') return rowIsAllTimeHigh;
-                        if (h === '52w') return rowIs52wHigh || rowIsAllTimeHigh;
-                        return true;
-                    });
+                    const matchNewHigh = !isNewHighOnly || rowIs52wHigh || rowIsAllTimeHigh;
 
                     if (!(matchSearch && matchMarcap && matchNewHigh)) continue;
 
