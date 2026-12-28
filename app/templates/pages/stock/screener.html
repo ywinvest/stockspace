@@ -1,0 +1,449 @@
+{% extends "base.html" %}
+{% block title %}종목 (스크리너) - stockspace{% endblock %}
+{% block content %}
+    <div class="drawer drawer-end responsive-drawer"
+         x-data="stockDrawer()"
+         @open-stock-drawer.window="openDrawer($event.detail)"
+         @keydown.escape.window="isOpen = false">
+        <input id="stock-detail-drawer" type="checkbox" class="drawer-toggle" x-model="isOpen" />
+
+        <div class="drawer-content">
+            <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-6 sm:pt-2 sm:pb-8 !overflow-visible">
+                {% set date_hx_get = '/partials/stocks/screener' %}
+                {% set date_hx_target = '#screener-results-container' %}
+                {% set date_hx_indicator = '#screener-loading' %}
+                {% set date_hx_include = '#screener-filter-form' %}
+                {% include 'partials/stock/_subnav.html' %}
+
+                <div class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-base-200 rounded-none md:rounded-xl shadow-none md:shadow-2xl relative min-h-[360px] !overflow-visible"
+                     x-data="stockScreener({{ filters|tojson|forceescape }}, {{ presets|tojson|forceescape }})"
+                     @screener-reset.window="resetAllFilters()">
+
+                    <!-- Hidden form inputs for date picker hx-include -->
+                    <form id="screener-filter-form" class="hidden" onsubmit="return false;">
+                        <input type="hidden" name="q" :value="f.q">
+                        <input type="hidden" name="market" :value="f.market">
+                        <input type="hidden" name="min_rs" :value="f.min_rs">
+                        <input type="hidden" name="rs_accel" :value="f.rs_accel">
+                        <input type="hidden" name="ma_trend" :value="f.ma_trend">
+                        <input type="hidden" name="new_high" :value="f.new_high">
+                        <input type="hidden" name="marcap" :value="f.marcap">
+                        <input type="hidden" name="min_amount" :value="f.min_amount">
+                        <input type="hidden" name="preset" :value="f.preset">
+                    </form>
+
+                    <!-- Filter Controls Header -->
+                    <div class="bg-base-100 rounded-none md:rounded-t-xl border-b border-base-200">
+                        <div class="pt-3 sm:pt-4 pb-2.5 px-4 sm:px-6 space-y-2.5">
+                            <!-- Row 1: Search Input + Mobile Filter Toggle -->
+                            <div class="flex items-center gap-2">
+                                <label class="input input-sm sm:input-md bg-base-200 flex-1 flex items-center gap-2 px-3 shadow-xs">
+                                    <svg class="w-4 h-4 text-base-content/50 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
+                                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z"/>
+                                    </svg>
+                                    <input type="text"
+                                           x-model="f.q"
+                                           @input="onSearchInput()"
+                                           placeholder="종목명 또는 코드 검색"
+                                           aria-label="종목명 또는 코드 검색"
+                                           class="grow min-w-0 bg-transparent outline-none text-sm">
+                                    <button type="button"
+                                            x-show="f.q.length > 0"
+                                            x-cloak
+                                            @click="f.q = ''; fetchResults()"
+                                            class="btn btn-ghost btn-xs btn-circle text-base-content/50 shrink-0">
+                                        ✕
+                                    </button>
+                                </label>
+
+                                <!-- Mobile Collapsible Detailed Filter Button -->
+                                <button type="button"
+                                        class="md:hidden btn btn-sm shrink-0 gap-1.5"
+                                        :class="mobileFiltersOpen || activeDetailCount > 0 ? 'btn-primary btn-outline' : 'bg-base-200 border-base-300'"
+                                        @click="mobileFiltersOpen = !mobileFiltersOpen">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                                    </svg>
+                                    <span>필터</span>
+                                    <span x-show="activeDetailCount > 0" x-cloak class="badge badge-xs badge-primary font-mono" x-text="activeDetailCount"></span>
+                                </button>
+                            </div>
+
+                            <!-- Row 2: 4 One-Tap Trend-Following Strategy Presets -->
+                            <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-hide whitespace-nowrap pb-0.5"
+                                 role="group"
+                                 aria-label="추세추종 전략 프리셋">
+                                {% for p in presets %}
+                                <button type="button"
+                                        title="{{ p.desc }}"
+                                        @click="applyPreset('{{ p.key }}')"
+                                        class="btn btn-xs sm:btn-sm rounded-full shrink-0 transition-all font-semibold px-3"
+                                        :class="f.preset === '{{ p.key }}' ? 'btn-primary shadow-xs' : 'btn-ghost bg-base-200/80 text-base-content/75 hover:bg-base-300/70 hover:text-base-content'">
+                                    {{ p.label }}
+                                </button>
+                                {% endfor %}
+                            </div>
+
+                            <!-- Row 3: Detailed Filters (Always Inline on Desktop, Collapsible on Mobile) -->
+                            <div class="md:block" :class="mobileFiltersOpen ? 'block' : 'hidden'">
+                                <div class="pt-2 md:pt-1 border-t md:border-t-0 border-base-200 grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-wrap items-center gap-2">
+                                    <!-- Min RS -->
+                                    <select x-model="f.min_rs"
+                                            @change="onManualFilterChange()"
+                                            aria-label="최소 RS"
+                                            class="select select-xs sm:select-sm bg-base-200 border-base-300 font-medium md:w-auto"
+                                            :class="f.min_rs ? 'border-primary text-primary font-bold' : ''">
+                                        {% for opt in rs_options %}
+                                        <option value="{{ opt.value }}">{{ opt.label }}</option>
+                                        {% endfor %}
+                                    </select>
+
+                                    <!-- MA Trend -->
+                                    <select x-model="f.ma_trend"
+                                            @change="onManualFilterChange()"
+                                            aria-label="이평선 추세"
+                                            class="select select-xs sm:select-sm bg-base-200 border-base-300 font-medium md:w-auto"
+                                            :class="f.ma_trend ? 'border-primary text-primary font-bold' : ''">
+                                        {% for opt in ma_trend_options %}
+                                        <option value="{{ opt.value }}">{{ opt.label }}</option>
+                                        {% endfor %}
+                                    </select>
+
+                                    <!-- New High -->
+                                    <select x-model="f.new_high"
+                                            @change="onManualFilterChange()"
+                                            aria-label="신고가"
+                                            class="select select-xs sm:select-sm bg-base-200 border-base-300 font-medium md:w-auto"
+                                            :class="f.new_high ? 'border-primary text-primary font-bold' : ''">
+                                        {% for opt in new_high_options %}
+                                        <option value="{{ opt.value }}">{{ opt.label }}</option>
+                                        {% endfor %}
+                                    </select>
+
+                                    <!-- Market Cap -->
+                                    <select x-model="f.marcap"
+                                            @change="onManualFilterChange()"
+                                            aria-label="시가총액"
+                                            class="select select-xs sm:select-sm bg-base-200 border-base-300 font-medium md:w-auto"
+                                            :class="f.marcap ? 'border-primary text-primary font-bold' : ''">
+                                        {% for opt in marcap_options %}
+                                        <option value="{{ opt.value }}">{{ opt.label }}</option>
+                                        {% endfor %}
+                                    </select>
+
+                                    <!-- Min Trading Value -->
+                                    <select x-model="f.min_amount"
+                                            @change="onManualFilterChange()"
+                                            aria-label="거래대금"
+                                            class="select select-xs sm:select-sm bg-base-200 border-base-300 font-medium md:w-auto"
+                                            :class="f.min_amount ? 'border-primary text-primary font-bold' : ''">
+                                        {% for opt in amount_options %}
+                                        <option value="{{ opt.value }}">{{ opt.label }}</option>
+                                        {% endfor %}
+                                    </select>
+
+                                    <!-- RS Accelerating Toggle -->
+                                    <button type="button"
+                                            @click="f.rs_accel = f.rs_accel === '1' ? '' : '1'; onManualFilterChange()"
+                                            class="btn btn-xs sm:btn-sm font-semibold"
+                                            :class="f.rs_accel === '1' ? 'bg-violet-500/15 border-violet-500 text-violet-600 dark:text-violet-300' : 'bg-base-200 border-base-300 text-base-content/75'">
+                                        RS 가속
+                                    </button>
+
+                                    <!-- Reset Button -->
+                                    <button type="button"
+                                            x-show="activeDetailCount > 0 || f.q.length > 0 || f.market !== 'ALL'"
+                                            x-cloak
+                                            @click="resetAllFilters()"
+                                            class="btn btn-xs sm:btn-sm btn-ghost text-primary hover:bg-primary/10 col-span-2 sm:col-span-1">
+                                        초기화
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Row 4: Market Underline Tabs with Result Counts -->
+                        <div class="w-full px-4 sm:px-6">
+                            <div role="tablist" aria-label="시장 구분" class="grid grid-cols-3 w-full -mb-px">
+                                {% for m in markets %}
+                                <button type="button"
+                                        role="tab"
+                                        :aria-selected="f.market === '{{ m.key }}'"
+                                        @click="selectMarket('{{ m.key }}')"
+                                        class="w-full inline-flex items-baseline justify-center gap-1.5 py-2.5 text-sm sm:text-base border-b-2 transition-colors cursor-pointer whitespace-nowrap"
+                                        :class="f.market === '{{ m.key }}' ? 'border-primary text-base-content font-bold' : 'border-transparent text-base-content/55 hover:text-base-content hover:border-base-content/20 font-medium'">
+                                    <span>{{ m.label }}</span>
+                                    <span x-show="marketCounts['{{ m.key }}'] !== null"
+                                          x-cloak
+                                          class="text-xs font-mono tabular-nums"
+                                          :class="f.market === '{{ m.key }}' ? 'text-primary font-semibold' : 'text-base-content/40 font-normal'"
+                                          x-text="marketCounts['{{ m.key }}']"></span>
+                                </button>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Results Table & Loading Wrapper -->
+                    <div class="relative min-h-[260px] z-10">
+                        <div id="screener-loading"
+                             x-data
+                             @htmx:after-settle.window="$el.classList.remove('initial-loading')"
+                             class="htmx-indicator initial-loading absolute inset-0 z-30 flex flex-col items-center justify-start bg-base-100/80 backdrop-blur-sm md:rounded-b-xl">
+                            <div class="sticky top-48 py-12">
+                                <span class="loading loading-spinner loading-lg text-primary"></span>
+                            </div>
+                        </div>
+
+                        <div id="screener-results-container"
+                             class="w-full"
+                             hx-get="/partials/stocks/screener?market={{ filters.market }}&marcap={{ filters.marcap }}&min_rs={{ filters.min_rs }}&rs_accel={{ filters.rs_accel }}&ma_trend={{ filters.ma_trend }}&new_high={{ filters.new_high }}&min_amount={{ filters.min_amount }}&preset={{ filters.preset }}{{ '&q=' + (filters.q|urlencode) if filters.q else '' }}{{ '&date=' + date if date else '' }}"
+                             hx-trigger="load"
+                             hx-indicator="#screener-loading">
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        {% include 'partials/stock/stock_drawer.html' %}
+    </div>
+
+    <script>
+        document.addEventListener('alpine:init', () => {
+            const PAGE_SIZE = 50;
+
+            Alpine.data('stockScreener', (initialFilters, presets) => ({
+                f: {
+                    q: initialFilters.q || '',
+                    market: initialFilters.market || 'ALL',
+                    min_rs: initialFilters.min_rs || '',
+                    rs_accel: initialFilters.rs_accel || '',
+                    ma_trend: initialFilters.ma_trend || '',
+                    new_high: initialFilters.new_high || '',
+                    marcap: initialFilters.marcap || '',
+                    min_amount: initialFilters.min_amount || '',
+                    preset: initialFilters.preset || '',
+                },
+                presetsMap: Object.fromEntries((presets || []).map((p) => [p.key, p.filters || {}])),
+                marketCounts: { ALL: null, KOSPI: null, KOSDAQ: null },
+                mobileFiltersOpen: false,
+                _searchTimer: null,
+
+                init() {
+                    const syncCounts = () => {
+                        const el = document.getElementById('screener-market-counts');
+                        if (!el) return;
+                        this.marketCounts = {
+                            ALL: Number(el.dataset.all || 0),
+                            KOSPI: Number(el.dataset.kospi || 0),
+                            KOSDAQ: Number(el.dataset.kosdaq || 0),
+                        };
+                    };
+                    const container = document.getElementById('screener-results-container');
+                    if (container) {
+                        container.addEventListener('htmx:afterSwap', syncCounts);
+                    }
+                    syncCounts();
+                },
+
+                get activeDetailCount() {
+                    let count = 0;
+                    if (this.f.min_rs) count++;
+                    if (this.f.rs_accel === '1') count++;
+                    if (this.f.ma_trend) count++;
+                    if (this.f.new_high) count++;
+                    if (this.f.marcap) count++;
+                    if (this.f.min_amount) count++;
+                    return count;
+                },
+
+                onSearchInput() {
+                    clearTimeout(this._searchTimer);
+                    this._searchTimer = setTimeout(() => this.fetchResults(), 300);
+                },
+
+                onManualFilterChange() {
+                    this.f.preset = '';
+                    this.fetchResults();
+                },
+
+                selectMarket(mkt) {
+                    if (this.f.market === mkt) return;
+                    this.f.market = mkt;
+                    this.fetchResults();
+                },
+
+                applyPreset(key) {
+                    if (this.f.preset === key) {
+                        // Toggle off active preset -> restore default marcap=over2000
+                        this.f.preset = '';
+                        this.f.min_rs = '';
+                        this.f.rs_accel = '';
+                        this.f.ma_trend = '';
+                        this.f.new_high = '';
+                        this.f.marcap = 'over2000';
+                        this.f.min_amount = '';
+                        this.fetchResults();
+                        return;
+                    }
+                    const pf = this.presetsMap[key] || {};
+                    this.f.preset = key;
+                    this.f.min_rs = pf.min_rs || '';
+                    this.f.rs_accel = pf.rs_accel || '';
+                    this.f.ma_trend = pf.ma_trend || '';
+                    this.f.new_high = pf.new_high || '';
+                    this.f.marcap = pf.marcap || '';
+                    this.f.min_amount = pf.min_amount || '';
+                    this.fetchResults();
+                },
+
+                resetAllFilters() {
+                    this.f.q = '';
+                    this.f.market = 'ALL';
+                    this.f.min_rs = '';
+                    this.f.rs_accel = '';
+                    this.f.ma_trend = '';
+                    this.f.new_high = '';
+                    this.f.marcap = '';
+                    this.f.min_amount = '';
+                    this.f.preset = '';
+                    this.fetchResults();
+                },
+
+                buildQueryParams() {
+                    const params = new URLSearchParams();
+                    params.set('market', this.f.market);
+                    params.set('marcap', this.f.marcap);
+                    if (this.f.q) params.set('q', this.f.q);
+                    if (this.f.min_rs) params.set('min_rs', this.f.min_rs);
+                    if (this.f.rs_accel === '1') params.set('rs_accel', '1');
+                    if (this.f.ma_trend) params.set('ma_trend', this.f.ma_trend);
+                    if (this.f.new_high) params.set('new_high', this.f.new_high);
+                    if (this.f.min_amount) params.set('min_amount', this.f.min_amount);
+                    if (this.f.preset) params.set('preset', this.f.preset);
+
+                    const dateInput = document.getElementById('domain-date-input');
+                    if (dateInput && dateInput.value) {
+                        params.set('date', dateInput.value);
+                    }
+                    return params;
+                },
+
+                fetchResults() {
+                    const params = this.buildQueryParams();
+                    const pageUrl = new URL(window.location.href);
+                    pageUrl.search = params.toString();
+                    window.history.replaceState({}, '', pageUrl);
+
+                    if (window.htmx) {
+                        window.htmx.ajax('GET', `/partials/stocks/screener?${params.toString()}`, {
+                            source: '#screener-results-container',
+                            target: '#screener-results-container',
+                        });
+                    }
+                },
+            }));
+
+            Alpine.data('screenerTable', () => ({
+                sortCol: 'rank',
+                sortOrder: 'asc',
+                renderedCount: 0,
+                totalRows: 0,
+                _allRows: [],
+                _observer: null,
+                _payloadMap: null,
+
+                init() {
+                    const tpl = document.getElementById('screener-rows-template');
+                    if (tpl) {
+                        this._allRows = Array.from(tpl.content.querySelectorAll('tr.stock-row'));
+                    }
+                    this.totalRows = this._allRows.length;
+                    this.$nextTick(() => {
+                        this.renderFromScratch();
+                        this.setupObserver();
+                    });
+                },
+
+                destroy() {
+                    if (this._observer) {
+                        this._observer.disconnect();
+                        this._observer = null;
+                    }
+                },
+
+                setupObserver() {
+                    const sentinel = document.getElementById('screener-scroll-sentinel');
+                    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+                    this._observer = new IntersectionObserver(
+                        (entries) => {
+                            if (entries[0] && entries[0].isIntersecting) {
+                                this.appendNextBatch();
+                            }
+                        },
+                        { rootMargin: '250px' }
+                    );
+                    this._observer.observe(sentinel);
+                },
+
+                get hasMore() {
+                    return this.renderedCount < this.totalRows;
+                },
+
+                setSort(col) {
+                    if (this.sortCol === col) {
+                        this.sortOrder = this.sortOrder === 'desc' ? 'asc' : 'desc';
+                    } else {
+                        this.sortCol = col;
+                        this.sortOrder = (col === 'rank' || col === 'name' || col === 'market') ? 'asc' : 'desc';
+                    }
+                    if (window.TableSort) {
+                        window.TableSort.sortRowsByDataset(this._allRows, this.sortCol, this.sortOrder);
+                    }
+                    this.renderFromScratch();
+                },
+
+                renderFromScratch() {
+                    const tbody = document.getElementById('screener-table-body');
+                    if (tbody) tbody.textContent = '';
+                    this.renderedCount = 0;
+                    this.appendNextBatch();
+                },
+
+                appendNextBatch() {
+                    if (this.renderedCount >= this.totalRows) return;
+                    const tbody = document.getElementById('screener-table-body');
+                    if (!tbody) return;
+
+                    const nextEnd = Math.min(this.renderedCount + PAGE_SIZE, this.totalRows);
+                    const frag = document.createDocumentFragment();
+                    for (let i = this.renderedCount; i < nextEnd; i++) {
+                        frag.appendChild(this._allRows[i].cloneNode(true));
+                    }
+                    tbody.appendChild(frag);
+                    this.renderedCount = nextEnd;
+                },
+
+                handleListClick(event) {
+                    const target = event.target.closest('[data-code]');
+                    if (!target) return;
+                    const code = target.dataset.code;
+                    if (!code) return;
+                    if (!this._payloadMap) {
+                        const el = document.getElementById('screener-drawer-payloads');
+                        try {
+                            this._payloadMap = el ? JSON.parse(el.textContent || '{}') : {};
+                        } catch (_) {
+                            this._payloadMap = {};
+                        }
+                    }
+                    const payload = this._payloadMap[code];
+                    if (payload) {
+                        this.$dispatch('open-stock-drawer', payload);
+                    }
+                },
+            }));
+        });
+    </script>
+{% endblock %}

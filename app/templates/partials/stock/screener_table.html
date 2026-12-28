@@ -1,0 +1,92 @@
+<input type="hidden" id="actual-screener-date" data-actual-date value="{{ date or '' }}">
+<input type="hidden"
+       id="screener-market-counts"
+       data-all="{{ market_counts.ALL if market_counts else 0 }}"
+       data-kospi="{{ market_counts.KOSPI if market_counts else 0 }}"
+       data-kosdaq="{{ market_counts.KOSDAQ if market_counts else 0 }}">
+
+{% if not stocks %}
+<div class="py-20 flex flex-col items-center justify-center gap-3 bg-base-100 md:rounded-b-xl px-4 text-center">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-base-content/20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+    </svg>
+    <p class="text-sm text-base-content/55">선택한 조건에 해당하는 종목이 없습니다.</p>
+    <button type="button"
+            class="btn btn-xs btn-primary btn-outline"
+            @click="$dispatch('screener-reset')">
+        필터 초기화
+    </button>
+</div>
+{% else %}
+{%- set ns = namespace(payloads={}) -%}
+{%- for s in stocks -%}
+{%- set _ = ns.payloads.update({s.code: s.drawer_payload}) -%}
+{%- endfor -%}
+<script id="screener-drawer-payloads" type="application/json">{{ ns.payloads|tojson }}</script>
+
+<div x-data="screenerTable()">
+
+    <div class="overflow-x-auto">
+        <table class="table table-zebra w-full text-sm">
+            <thead class="hidden md:table-header-group text-xs uppercase select-none">
+                <tr>
+                    <th scope="col" class="bg-base-100 text-center w-14 cursor-pointer hover:text-base-content" :class="{ 'text-primary font-bold': sortCol === 'rank' }" @click="setSort('rank')">
+                        순위 <span class="text-[10px]" x-text="sortCol === 'rank' ? (sortOrder === 'asc' ? '▲' : '▼') : ''"></span>
+                    </th>
+                    <th scope="col" class="bg-base-100 cursor-pointer hover:text-base-content" :class="{ 'text-primary font-bold': sortCol === 'name' }" @click="setSort('name')">
+                        종목명 <span class="text-[10px]" x-text="sortCol === 'name' ? (sortOrder === 'asc' ? '▲' : '▼') : ''"></span>
+                    </th>
+                    <th scope="col" class="bg-base-100 text-right cursor-pointer hover:text-base-content" :class="{ 'text-primary font-bold': sortCol === 'close' }" @click="setSort('close')">
+                        현재가 <span class="text-[10px]" x-text="sortCol === 'close' ? (sortOrder === 'asc' ? '▲' : '▼') : ''"></span>
+                    </th>
+                    <th scope="col" class="bg-base-100 text-right cursor-pointer hover:text-base-content" :class="{ 'text-primary font-bold': sortCol === 'changes_ratio' }" @click="setSort('changes_ratio')">
+                        등락률(%) <span class="text-[10px]" x-text="sortCol === 'changes_ratio' ? (sortOrder === 'asc' ? '▲' : '▼') : ''"></span>
+                    </th>
+                    <th scope="col" class="bg-base-100 text-right cursor-pointer hover:text-base-content" :class="{ 'text-primary font-bold': sortCol === 'rs' }" @click="setSort('rs')">
+                        RS <span class="text-[10px]" x-text="sortCol === 'rs' ? (sortOrder === 'asc' ? '▲' : '▼') : ''"></span>
+                    </th>
+                    <th scope="col" class="bg-base-100 text-right text-base-content/60 cursor-pointer hover:text-base-content" :class="{ 'text-primary font-bold': sortCol === 'rs_1m' }" @click="setSort('rs_1m')">
+                        1M <span class="text-[10px]" x-text="sortCol === 'rs_1m' ? (sortOrder === 'asc' ? '▲' : '▼') : ''"></span>
+                    </th>
+                    <th scope="col" class="bg-base-100 text-right text-base-content/60 cursor-pointer hover:text-base-content" :class="{ 'text-primary font-bold': sortCol === 'rs_3m' }" @click="setSort('rs_3m')">
+                        3M <span class="text-[10px]" x-text="sortCol === 'rs_3m' ? (sortOrder === 'asc' ? '▲' : '▼') : ''"></span>
+                    </th>
+                    <th scope="col" class="bg-base-100 text-center cursor-pointer hover:text-base-content" :class="{ 'text-primary font-bold': sortCol === 'market' }" @click="setSort('market')">
+                        시장 <span class="text-[10px]" x-text="sortCol === 'market' ? (sortOrder === 'asc' ? '▲' : '▼') : ''"></span>
+                    </th>
+                    <th scope="col" class="bg-base-100 text-right cursor-pointer hover:text-base-content" :class="{ 'text-primary font-bold': sortCol === 'marcap' }" @click="setSort('marcap')">
+                        시가총액 <span class="text-[10px]" x-text="sortCol === 'marcap' ? (sortOrder === 'asc' ? '▲' : '▼') : ''"></span>
+                    </th>
+                    <th scope="col" class="bg-base-100 text-right cursor-pointer hover:text-base-content" :class="{ 'text-primary font-bold': sortCol === 'amount' }" @click="setSort('amount')">
+                        거래대금 <span class="text-[10px]" x-text="sortCol === 'amount' ? (sortOrder === 'asc' ? '▲' : '▼') : ''"></span>
+                    </th>
+                </tr>
+            </thead>
+            <tbody id="screener-table-body" @click="handleListClick($event)"></tbody>
+        </table>
+    </div>
+
+    <!-- Infinite Scroll Sentinel -->
+    <div id="screener-scroll-sentinel" class="h-10 flex items-center justify-center">
+        <span x-show="hasMore" x-cloak class="loading loading-dots loading-sm text-base-content/40"></span>
+    </div>
+
+    <!-- Detached SSR Row Template -->
+    <template id="screener-rows-template">
+{%- for stock in stocks %}
+<tr class="stock-row hover transition-colors group cursor-pointer" data-code="{{ stock.code }}" data-rank="{{ stock.rank }}" data-name="{{ stock.name }}" data-close="{{ stock.close }}" data-changes_ratio="{{ stock.changes_ratio }}" data-rs="{{ stock.rs }}" data-rs_1m="{{ stock.rs_1m }}" data-rs_3m="{{ stock.rs_3m }}" data-market="{{ stock.market }}" data-marcap="{{ stock.marcap }}" data-amount="{{ stock.amount }}">
+<td class="hidden md:table-cell text-center"><span class="font-mono text-[13px] font-semibold text-base-content/60">{{ stock.rank }}</span></td>
+<td class="pl-4 sm:pl-6 pr-2 md:px-4"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-bold text-base-content text-[15px] tracking-tight">{{ stock.name }}</span>{% if stock.is_stage2 %}<span class="badge badge-xs bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30 font-bold tracking-tight" title="장기 정배열 (종가 > 60 > 120 > 240MA)">정배열</span>{% endif %}{% if stock.is_rs_accelerating %}<span class="badge badge-xs bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30 font-bold tracking-tight" title="RS 가속 (1M > 3M > 6M)">가속</span>{% endif %}{% if stock.is_all_time_high %}<span class="badge badge-xs badge-error badge-soft font-bold font-mono tracking-tight" title="역사적 신고가">ATH</span>{% elif stock.is_52w_high %}<span class="badge badge-xs badge-warning badge-soft font-bold font-mono tracking-tight" title="52주 신고가">52WH</span>{% endif %}</div><div class="text-xs text-base-content/55 font-mono mt-0.5 flex items-center gap-1.5"><span class="md:hidden font-semibold {% if stock.market == 'KOSPI' %}text-info/80{% else %}text-secondary/80{% endif %}">{{ stock.market }}</span><span class="md:hidden text-base-content/30">·</span><span>{{ stock.code }}</span><span class="md:hidden text-base-content/30">·</span><span class="md:hidden">{{ stock.marcap_formatted }}</span></div></td>
+<td class="hidden md:table-cell text-right"><span class="font-mono font-semibold tabular-nums {% if stock.changes > 0 %}text-error{% elif stock.changes < 0 %}text-info{% else %}text-base-content/60{% endif %}">{{ "{:,.0f}".format(stock.close) }}</span></td>
+<td class="text-right px-2 md:px-4 whitespace-nowrap"><div class="md:hidden font-mono font-bold text-[15px] text-base-content tabular-nums leading-tight">{{ "{:,.0f}".format(stock.close) }}</div><div class="font-mono font-semibold text-xs md:text-sm tabular-nums mt-0.5 md:mt-0 {% if stock.changes_ratio > 0 %}text-error{% elif stock.changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">{% if stock.changes_ratio > 0 %}+{% endif %}{{ "%.2f"|format(stock.changes_ratio) }}%</div></td>
+<td class="text-right pl-2 pr-4 sm:pr-6 md:px-4">{% if stock.rs > 0 %}<div class="badge badge-sm font-extrabold shadow-sm p-3 {% if stock.rs >= 90 %}badge-success badge-outline border-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.2)]{% elif stock.rs >= 70 %}badge-success badge-outline{% elif stock.rs <= 30 %}badge-error badge-outline{% else %}badge-neutral badge-outline opacity-50{% endif %}">{{ "%.0f"|format(stock.rs) }}</div>{% else %}<span class="font-mono text-xs text-base-content/40">-</span>{% endif %}</td>
+<td class="hidden md:table-cell text-right font-mono text-base-content/70 group-hover:text-base-content">{{ "%.0f"|format(stock.rs_1m) if stock.rs_1m > 0 else "-" }}</td>
+<td class="hidden md:table-cell text-right font-mono text-base-content/70 group-hover:text-base-content">{{ "%.0f"|format(stock.rs_3m) if stock.rs_3m > 0 else "-" }}</td>
+<td class="hidden md:table-cell text-center">{% if stock.market == "KOSPI" %}<span class="badge badge-sm badge-info badge-outline font-bold">KOSPI</span>{% else %}<span class="badge badge-sm badge-secondary badge-outline font-bold">KOSDAQ</span>{% endif %}</td>
+<td class="hidden md:table-cell text-right font-mono text-base-content/80 tabular-nums">{{ stock.marcap_formatted }}</td>
+<td class="hidden md:table-cell text-right font-mono text-base-content/80 tabular-nums">{{ stock.amount_formatted }}</td>
+</tr>
+{%- endfor %}
+    </template>
+</div>
+{% endif %}

@@ -1,0 +1,278 @@
+from typing import Any
+
+from app.crud.market import format_market_cap
+from app.crud.stock import build_drawer_payload, compute_breakout_metrics, get_latest_rs_date
+from tinybird.client import tinybird
+
+SCREENER_PRESETS: list[dict[str, Any]] = [
+    {
+        "key": "minervini",
+        "label": "미너비니 트렌드",
+        "desc": "RS 80+ · 종가>60>120>240MA",
+        "filters": {"min_rs": "80", "ma_trend": "stage2"},
+    },
+    {
+        "key": "oneil",
+        "label": "오닐 주도주 돌파",
+        "desc": "RS 80+ · 52주 신고가 · 100억+",
+        "filters": {"min_rs": "80", "new_high": "52w", "min_amount": "100"},
+    },
+    {
+        "key": "rs_accel",
+        "label": "RS 모멘텀 가속",
+        "desc": "RS 80+ · 1M>3M>6M · 20MA 위",
+        "filters": {"min_rs": "80", "rs_accel": "1", "ma_trend": "above_ma20"},
+    },
+    {
+        "key": "large_leader",
+        "label": "대형 주도주",
+        "desc": "시총 1조+ · RS 80+ · 60MA 위",
+        "filters": {"marcap": "over10000", "min_rs": "80", "ma_trend": "above_ma60"},
+    },
+]
+PRESET_MAP: dict[str, dict[str, Any]] = {p["key"]: p for p in SCREENER_PRESETS}
+
+SCREENER_MARKETS: list[dict[str, str]] = [
+    {"key": "ALL", "label": "전체"},
+    {"key": "KOSPI", "label": "코스피"},
+    {"key": "KOSDAQ", "label": "코스닥"},
+]
+
+RS_OPTIONS: list[dict[str, str]] = [
+    {"value": "", "label": "RS 전체"},
+    {"value": "70", "label": "RS 70+"},
+    {"value": "80", "label": "RS 80+"},
+    {"value": "90", "label": "RS 90+"},
+]
+
+MA_TREND_OPTIONS: list[dict[str, str]] = [
+    {"value": "", "label": "이평선 전체"},
+    {"value": "stage2", "label": "장기정배열 (60>120>240)"},
+    {"value": "aligned_20_60_120", "label": "정배열 (20>60>120)"},
+    {"value": "above_ma20", "label": "20일선 위"},
+    {"value": "above_ma60", "label": "60일선 위"},
+    {"value": "above_ma240", "label": "240일선 위"},
+]
+
+NEW_HIGH_OPTIONS: list[dict[str, str]] = [
+    {"value": "", "label": "신고가 전체"},
+    {"value": "52w", "label": "52주 신고가"},
+    {"value": "ath", "label": "역사적 신고가"},
+]
+
+MARCAP_OPTIONS: list[dict[str, str]] = [
+    {"value": "", "label": "시가총액 전체"},
+    {"value": "over2000", "label": "2천억 이상"},
+    {"value": "over10000", "label": "1조 이상"},
+    {"value": "2000to10000", "label": "2천억 ~ 1조"},
+    {"value": "under2000", "label": "2천억 미만"},
+]
+
+AMOUNT_OPTIONS: list[dict[str, str]] = [
+    {"value": "", "label": "거래대금 전체"},
+    {"value": "50", "label": "50억 이상"},
+    {"value": "100", "label": "100억 이상"},
+    {"value": "500", "label": "500억 이상"},
+]
+
+VALID_MARKETS = {m["key"] for m in SCREENER_MARKETS}
+VALID_MIN_RS = {o["value"] for o in RS_OPTIONS}
+VALID_MA_TRENDS = {o["value"] for o in MA_TREND_OPTIONS}
+VALID_NEW_HIGHS = {o["value"] for o in NEW_HIGH_OPTIONS}
+VALID_MARCAPS = {o["value"] for o in MARCAP_OPTIONS}
+VALID_AMOUNTS = {o["value"] for o in AMOUNT_OPTIONS}
+
+
+def normalize_screener_params(
+    q: str | None = None,
+    market: str | None = None,
+    min_rs: str | None = None,
+    rs_accel: str | None = None,
+    ma_trend: str | None = None,
+    new_high: str | None = None,
+    marcap: str | None = None,
+    min_amount: str | None = None,
+    preset: str | None = None,
+) -> dict[str, str]:
+    """스크리너 쿼리 파라미터를 화이트리스트 기준으로 정규화합니다."""
+    preset_key = (preset or "").strip().lower()
+    if preset_key not in PRESET_MAP:
+        preset_key = ""
+
+    # Apply preset defaults when preset is specified and individual fields are omitted
+    preset_filters = PRESET_MAP[preset_key]["filters"] if preset_key else {}
+
+    has_any_explicit_filter = any(
+        val is not None
+        for val in (q, min_rs, rs_accel, ma_trend, new_high, marcap, min_amount)
+    )
+
+    if preset_key and not has_any_explicit_filter:
+        raw_marcap = preset_filters.get("marcap", "")
+        raw_min_rs = preset_filters.get("min_rs", "")
+        raw_rs_accel = preset_filters.get("rs_accel", "")
+        raw_ma_trend = preset_filters.get("ma_trend", "")
+        raw_new_high = preset_filters.get("new_high", "")
+        raw_min_amount = preset_filters.get("min_amount", "")
+    else:
+        # Initial visit with no query params defaults to marcap=over2000
+        raw_marcap = "over2000" if (marcap is None and not has_any_explicit_filter) else (marcap or "")
+        raw_min_rs = min_rs or ""
+        raw_rs_accel = rs_accel or ""
+        raw_ma_trend = ma_trend or ""
+        raw_new_high = new_high or ""
+        raw_min_amount = min_amount or ""
+
+    norm_market = (market or "ALL").strip().upper()
+    if norm_market not in VALID_MARKETS:
+        norm_market = "ALL"
+
+    norm_min_rs = raw_min_rs.strip()
+    if norm_min_rs not in VALID_MIN_RS:
+        norm_min_rs = ""
+
+    norm_rs_accel = "1" if raw_rs_accel.strip().lower() in ("1", "true", "on") else ""
+
+    norm_ma_trend = raw_ma_trend.strip().lower()
+    if norm_ma_trend not in VALID_MA_TRENDS:
+        norm_ma_trend = ""
+
+    norm_new_high = raw_new_high.strip().lower()
+    if norm_new_high not in VALID_NEW_HIGHS:
+        norm_new_high = ""
+
+    norm_marcap = raw_marcap.strip()
+    if norm_marcap not in VALID_MARCAPS:
+        norm_marcap = ""
+
+    norm_min_amount = raw_min_amount.strip()
+    if norm_min_amount not in VALID_AMOUNTS:
+        norm_min_amount = ""
+
+    norm_q = (q or "").strip()[:40]
+
+    return {
+        "q": norm_q,
+        "market": norm_market,
+        "min_rs": norm_min_rs,
+        "rs_accel": norm_rs_accel,
+        "ma_trend": norm_ma_trend,
+        "new_high": norm_new_high,
+        "marcap": norm_marcap,
+        "min_amount": norm_min_amount,
+        "preset": preset_key,
+    }
+
+
+def get_screener_data(
+    date_str: str | None = None,
+    filters: dict[str, str] | None = None,
+    limit: int = 3000,
+) -> dict[str, Any]:
+    """Tinybird screen_stocks 파이프를 호출해 스크리너 결과 종목 목록과 시장별 카운트를 반환합니다."""
+    norm = filters or normalize_screener_params()
+    effective_date = date_str or get_latest_rs_date()
+
+    market_counts: dict[str, int] = {"ALL": 0, "KOSPI": 0, "KOSDAQ": 0}
+    stocks: list[dict[str, Any]] = []
+    if effective_date:
+        query_params: dict[str, Any] = {
+            "target_date": effective_date,
+            "market_name": "ALL",
+            "limit": limit,
+        }
+        if norm["q"]:
+            query_params["search_query"] = norm["q"]
+        if norm["min_rs"]:
+            query_params["min_rs"] = float(norm["min_rs"])
+        if norm["rs_accel"] == "1":
+            query_params["rs_accel"] = 1
+        if norm["ma_trend"]:
+            query_params["ma_trend"] = norm["ma_trend"]
+        if norm["new_high"]:
+            query_params["new_high"] = norm["new_high"]
+        if norm["marcap"]:
+            query_params["marcap_bucket"] = norm["marcap"]
+        if norm["min_amount"]:
+            query_params["min_amount_eok"] = int(norm["min_amount"])
+
+        try:
+            res = tinybird.screen_stocks.query(query_params)
+            rank_counter = 0
+            for row in res.get("data", []):
+                raw_market = str(row.get("market") or "")
+                display_market = "KOSPI" if "KOSPI" in raw_market else "KOSDAQ"
+
+                market_counts["ALL"] += 1
+                market_counts[display_market] += 1
+
+                if norm["market"] != "ALL" and display_market != norm["market"]:
+                    continue
+
+                rank_counter += 1
+                breakout = compute_breakout_metrics(
+                    close=row.get("close"),
+                    amount=row.get("amount"),
+                    prev_high_52w=row.get("prev_high_52w"),
+                    prev_high_all_time=row.get("prev_high_all_time"),
+                )
+                marcap_val = int(row.get("marcap") or 0)
+                amount_val = breakout["amount"]
+                close_val = breakout["close"]
+
+                rs = float(row.get("rs") or 0.0)
+                rs_1m = float(row.get("rs_1m") or 0.0)
+                rs_3m = float(row.get("rs_3m") or 0.0)
+                rs_6m = float(row.get("rs_6m") or 0.0)
+                rs_12m = float(row.get("rs_12m") or 0.0)
+
+                ma60 = float(row.get("ma60") or 0.0)
+                ma120 = float(row.get("ma120") or 0.0)
+                ma240 = float(row.get("ma240") or 0.0)
+
+                is_rs_accelerating = bool(
+                    rs >= 80.0 and rs_6m > 0 and rs_1m > rs_3m and rs_3m > rs_6m
+                )
+                is_stage2 = bool(
+                    ma240 > 0 and close_val > ma60 and ma60 > ma120 and ma120 > ma240
+                )
+
+                item: dict[str, Any] = {
+                    "rank": rank_counter,
+                    "date": effective_date,
+                    "name": row.get("name") or "",
+                    "code": row.get("code") or "",
+                    "market": display_market,
+                    "close": close_val,
+                    "changes": int(row.get("changes") or 0),
+                    "changes_ratio": float(row.get("changes_ratio") or 0.0),
+                    "marcap": marcap_val,
+                    "amount": amount_val,
+                    "marcap_formatted": format_market_cap(marcap_val) if marcap_val > 0 else "-",
+                    "amount_formatted": format_market_cap(amount_val) if amount_val > 0 else "-",
+                    "rs": rs,
+                    "rs_1m": rs_1m,
+                    "rs_3m": rs_3m,
+                    "rs_6m": rs_6m,
+                    "rs_12m": rs_12m,
+                    "is_rs_accelerating": is_rs_accelerating,
+                    "is_stage2": is_stage2,
+                    "prev_high_52w": breakout["prev_high_52w"],
+                    "prev_high_all_time": breakout["prev_high_all_time"],
+                    "is_52w_high": breakout["is_52w_high"],
+                    "is_all_time_high": breakout["is_all_time_high"],
+                    "pct_from_52w_high": breakout["pct_from_52w_high"],
+                    "pct_from_all_time_high": breakout["pct_from_all_time_high"],
+                }
+                item["drawer_payload"] = build_drawer_payload(item)
+                stocks.append(item)
+        except Exception as e:
+            print(f"Tinybird query failed for screen_stocks: {e}")
+
+    return {
+        "stocks": stocks,
+        "total_count": len(stocks),
+        "market_counts": market_counts,
+        "date": effective_date or "",
+        "filters": norm,
+    }
