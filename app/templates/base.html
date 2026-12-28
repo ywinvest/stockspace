@@ -155,7 +155,34 @@
                 </a>
                 <div class="hidden md:flex ml-4">
                     <ul class="menu menu-horizontal px-1 font-semibold items-center gap-1">
-                        <li><a href="/market" class="{% if '/market' in request.url.path %}active{% endif %}">시장</a></li>
+                        <li>
+                            <div class="dropdown dropdown-hover dropdown-bottom p-0">
+                                <a href="/market" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/market' in request.url.path %}active{% endif %}">
+                                    <span>시장</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </a>
+                                <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
+                                    <li>
+                                        <a href="/market" class="{% if request.url.path == '/market' %}active font-bold{% endif %}">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                                            </svg>
+                                            시장 현황
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="/market/ranking" class="{% if '/market/ranking' in request.url.path %}active font-bold{% endif %}">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+                                            </svg>
+                                            랭킹
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </li>
                         <li>
                             <div class="dropdown dropdown-hover dropdown-bottom p-0">
                                 <a href="/stock/rs" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/stock' in request.url.path %}active{% endif %}">
