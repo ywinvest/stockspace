@@ -6,7 +6,7 @@ yfinance
 pandas_ta
 setuptools<82.0.0
 pykrx
-finance-datareader
+finance-datareader>=0.9.211
 numpy>=1.26.0
 slack_sdk
 openpyxl
