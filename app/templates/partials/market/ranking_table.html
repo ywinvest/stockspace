@@ -1,0 +1,144 @@
+<input type="hidden" id="actual-ranking-date" data-actual-date value="{{ date or '' }}">
+
+{% if not stocks %}
+<div class="py-24 flex flex-col items-center justify-center gap-3 bg-base-100 md:rounded-b-xl">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-base-content/20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+    </svg>
+    <p class="text-sm text-base-content/50">해당 조건의 랭킹 데이터가 없습니다.</p>
+</div>
+{% else %}
+<table class="table table-zebra table-pin-rows w-full text-sm">
+    <thead class="hidden md:table-header-group text-xs uppercase select-none">
+        <tr>
+            <th scope="col" class="bg-base-100 text-center w-14">순위</th>
+            <th scope="col" class="bg-base-100">종목명</th>
+            <th scope="col" class="bg-base-100 text-right">현재가</th>
+            <th scope="col" class="bg-base-100 text-right {% if tab in ('gainers', 'losers') %}text-primary font-bold{% endif %}">등락률</th>
+            <th scope="col" class="bg-base-100 text-right {% if tab == 'rs' %}text-primary font-bold{% endif %}">RS</th>
+            <th scope="col" class="bg-base-100 text-right {% if tab == 'amount' %}text-primary font-bold{% endif %}">거래대금</th>
+            <th scope="col" class="bg-base-100 text-right {% if tab == 'volume' %}text-primary font-bold{% endif %}">거래량</th>
+            <th scope="col" class="bg-base-100 text-right {% if tab == 'marcap' %}text-primary font-bold{% endif %}">시가총액</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for stock in stocks %}
+        <tr class="ranking-row hover transition-colors group cursor-pointer"
+            @click="$dispatch('open-stock-drawer', {{ stock.drawer_payload|tojson|forceescape }})">
+            <!-- Desktop Rank Column -->
+            <td class="hidden md:table-cell text-center">
+                <span class="font-mono text-[13px] {% if stock.rank <= 3 %}font-extrabold text-primary{% else %}font-semibold text-base-content/60{% endif %}">
+                    {{ stock.rank }}
+                </span>
+            </td>
+
+            <!-- Stock Name (Mobile Col 1 includes Rank + Subline Badges; Desktop Col 2) -->
+            <td class="pl-4 sm:pl-6 pr-2 md:px-4">
+                <div class="flex items-start gap-2.5 md:block">
+                    <!-- Mobile Rank -->
+                    <span class="md:hidden font-mono text-xs pt-0.5 w-5 shrink-0 text-center tabular-nums {% if stock.rank <= 3 %}font-extrabold text-primary{% else %}font-semibold text-base-content/50{% endif %}">
+                        {{ stock.rank }}
+                    </span>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="font-bold text-base-content text-[15px] tracking-tight truncate max-w-[140px] sm:max-w-[200px] md:max-w-none">{{ stock.name }}</span>
+                            {% if stock.is_all_time_high %}
+                            <span class="badge badge-xs badge-error badge-soft font-bold font-mono tracking-tight" title="역사적 신고가">ATH</span>
+                            {% elif stock.is_52w_high %}
+                            <span class="badge badge-xs badge-warning badge-soft font-bold font-mono tracking-tight" title="52주 신고가">52WH</span>
+                            {% endif %}
+                        </div>
+                        <div class="flex items-center gap-1.5 mt-0.5 text-[11px] font-mono text-base-content/55">
+                            <span class="{% if stock.market == 'KOSPI' %}text-info/80{% else %}text-secondary/80{% endif %} font-semibold">{{ stock.market }}</span>
+                            <span class="hidden md:inline text-base-content/35">·</span>
+                            <span class="hidden md:inline">{{ stock.code }}</span>
+                            {% if tab in ('amount', 'volume', 'marcap') and stock.rs > 0 %}
+                            <span class="md:hidden text-base-content/35">·</span>
+                            <span class="md:hidden font-bold {% if stock.rs >= 80 %}text-success{% elif stock.rs <= 30 %}text-error{% else %}text-base-content/65{% endif %}">RS {{ "%.0f"|format(stock.rs) }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </td>
+
+            <!-- Mobile Col 2: Active Metric Highlight Cell -->
+            <td class="md:hidden text-right px-2 whitespace-nowrap">
+                {% if tab in ('rs', 'gainers', 'losers') %}
+                    {% if stock.rs > 0 %}
+                    <div class="badge badge-sm font-extrabold shadow-xs p-2.5
+                        {% if stock.rs >= 90 %} badge-success badge-outline border-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.2)]
+                        {% elif stock.rs >= 70 %} badge-success badge-outline
+                        {% elif stock.rs <= 30 %} badge-error badge-outline
+                        {% else %} badge-neutral badge-outline opacity-60 {% endif %}">
+                        {{ "%.0f"|format(stock.rs) }}
+                    </div>
+                    {% else %}
+                    <span class="font-mono text-xs text-base-content/40">-</span>
+                    {% endif %}
+                {% elif tab == 'amount' %}
+                    <span class="font-mono text-xs font-bold text-primary tabular-nums">{{ stock.amount_formatted }}</span>
+                {% elif tab == 'volume' %}
+                    <span class="font-mono text-xs font-bold text-primary tabular-nums">{{ stock.volume_formatted }}</span>
+                {% elif tab == 'marcap' %}
+                    <span class="font-mono text-xs font-bold text-primary tabular-nums">{{ stock.marcap_formatted }}</span>
+                {% endif %}
+            </td>
+
+            <!-- Desktop Col 3: Close Price -->
+            <td class="hidden md:table-cell text-right">
+                <span class="font-mono font-semibold tabular-nums
+                    {% if stock.changes > 0 %} text-error
+                    {% elif stock.changes < 0 %} text-info
+                    {% else %} text-base-content/70 {% endif %}">
+                    {{ "{:,.0f}".format(stock.close) }}
+                </span>
+            </td>
+
+            <!-- Mobile Col 3 (Close + Change Stacked) / Desktop Col 4 (Change Ratio) -->
+            <td class="text-right pl-2 pr-4 sm:pr-6 md:px-4 whitespace-nowrap">
+                <div class="md:hidden font-mono font-bold text-[15px] text-base-content tabular-nums leading-tight">
+                    {{ "{:,.0f}".format(stock.close) }}
+                </div>
+                <div class="font-mono text-xs md:text-sm tabular-nums mt-0.5 md:mt-0
+                    {% if tab in ('gainers', 'losers') %}font-extrabold{% else %}font-semibold{% endif %}
+                    {% if stock.changes_ratio > 0 %} text-error
+                    {% elif stock.changes_ratio < 0 %} text-info
+                    {% else %} text-base-content/60 {% endif %}">
+                    {% if stock.changes_ratio > 0 %}+{% endif %}{{ "%.2f"|format(stock.changes_ratio) }}%
+                </div>
+            </td>
+
+            <!-- Desktop Col 5: RS -->
+            <td class="hidden md:table-cell text-right">
+                {% if stock.rs > 0 %}
+                <div class="badge badge-sm font-extrabold shadow-sm p-3
+                    {% if stock.rs >= 90 %} badge-success badge-outline border-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.2)]
+                    {% elif stock.rs >= 70 %} badge-success badge-outline
+                    {% elif stock.rs <= 30 %} badge-error badge-outline
+                    {% else %} badge-neutral badge-outline opacity-50 {% endif %}">
+                    {{ "%.0f"|format(stock.rs) }}
+                </div>
+                {% else %}
+                <span class="font-mono text-xs text-base-content/40">-</span>
+                {% endif %}
+            </td>
+
+            <!-- Desktop Col 6: Trading Value (거래대금) -->
+            <td class="hidden md:table-cell text-right font-mono tabular-nums {% if tab == 'amount' %}text-primary font-extrabold{% else %}text-base-content/80{% endif %}">
+                {{ stock.amount_formatted }}
+            </td>
+
+            <!-- Desktop Col 7: Volume (거래량) -->
+            <td class="hidden md:table-cell text-right font-mono tabular-nums {% if tab == 'volume' %}text-primary font-extrabold{% else %}text-base-content/80{% endif %}">
+                {{ stock.volume_formatted }}
+            </td>
+
+            <!-- Desktop Col 8: Market Cap (시가총액) -->
+            <td class="hidden md:table-cell text-right font-mono tabular-nums {% if tab == 'marcap' %}text-primary font-extrabold{% else %}text-base-content/80{% endif %}">
+                {{ stock.marcap_formatted }}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}

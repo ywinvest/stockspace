@@ -1,0 +1,14 @@
+{% set subnav_label = '시장 소메뉴' %}
+{% set subnav_items = [
+    {
+        'href': '/market',
+        'label': '시장 현황',
+        'active': request.url.path == '/market'
+    },
+    {
+        'href': '/market/ranking',
+        'label': '랭킹',
+        'active': '/market/ranking' in request.url.path
+    }
+] %}
+{% include 'partials/_domain_subnav.html' %}

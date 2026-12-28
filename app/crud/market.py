@@ -135,3 +135,133 @@ def get_market_dashboard_data(date_str: str | None = None) -> dict:
         "latest_date": effective_date,
     }
 
+
+RANKING_TABS: list[dict[str, str]] = [
+    {"key": "rs", "label": "RS"},
+    {"key": "amount", "label": "거래대금"},
+    {"key": "gainers", "label": "상승"},
+    {"key": "losers", "label": "하락"},
+    {"key": "volume", "label": "거래량"},
+    {"key": "marcap", "label": "시가총액"},
+]
+VALID_RANKING_TABS: set[str] = {item["key"] for item in RANKING_TABS}
+
+RANKING_MARKETS: list[dict[str, str]] = [
+    {"key": "ALL", "label": "전체"},
+    {"key": "KOSPI", "label": "코스피"},
+    {"key": "KOSDAQ", "label": "코스닥"},
+]
+VALID_RANKING_MARKETS: set[str] = {item["key"] for item in RANKING_MARKETS}
+
+
+def normalize_ranking_params(
+    tab: str | None = None, market_name: str | None = None
+) -> tuple[str, str]:
+    """허용되지 않은 랭킹 기준 탭/시장 파라미터를 기본값(rs, ALL)으로 정규화합니다."""
+    normalized_tab = (tab or "rs").strip().lower()
+    if normalized_tab not in VALID_RANKING_TABS:
+        normalized_tab = "rs"
+
+    normalized_market = (market_name or "ALL").strip().upper()
+    if normalized_market not in VALID_RANKING_MARKETS:
+        normalized_market = "ALL"
+
+    return normalized_tab, normalized_market
+
+
+def format_volume(volume: int | float | None) -> str:
+    """거래량을 만/억 주 단위로 간략하게 포맷팅합니다."""
+    if not volume:
+        return "-"
+    vol = int(volume)
+    if vol >= 100_000_000:
+        return f"{vol / 100_000_000:.1f}억"
+    if vol >= 10_000_000:
+        return f"{vol / 10_000:,.0f}만"
+    if vol >= 10_000:
+        return f"{vol / 10_000:.1f}만"
+    return f"{vol:,}"
+
+
+def get_market_ranking_data(
+    date_str: str | None = None,
+    tab: str | None = None,
+    market_name: str | None = None,
+    limit: int = 50,
+) -> dict:
+    """시장 랭킹(partials/market/ranking_table.html)에 필요한 Top N 종목 데이터를 조회합니다."""
+    from app.crud.stock import (
+        build_drawer_payload,
+        compute_breakout_metrics,
+        get_latest_rs_date,
+    )
+
+    safe_tab, safe_market = normalize_ranking_params(tab, market_name)
+    effective_date = date_str or get_latest_rs_date()
+
+    stocks: list[dict] = []
+    if effective_date:
+        try:
+            res = tinybird.market_ranking_stocks.query(
+                {
+                    "target_date": effective_date,
+                    "metric": safe_tab,
+                    "market_name": safe_market,
+                    "limit": limit,
+                }
+            )
+            for idx, row in enumerate(res.get("data", []), start=1):
+                breakout = compute_breakout_metrics(
+                    close=row.get("close"),
+                    amount=row.get("amount"),
+                    prev_high_52w=row.get("prev_high_52w"),
+                    prev_high_all_time=row.get("prev_high_all_time"),
+                )
+                raw_market = str(row.get("market") or "")
+                display_market = "KOSPI" if "KOSPI" in raw_market else "KOSDAQ"
+                marcap_val = int(row.get("marcap") or 0)
+                amount_val = breakout["amount"]
+                volume_val = int(row.get("volume") or 0)
+                rs_val = float(row.get("rs") or 0.0)
+
+                item = {
+                    "rank": idx,
+                    "name": row.get("name") or "",
+                    "code": row.get("code") or "",
+                    "market": display_market,
+                    "close": breakout["close"],
+                    "volume": volume_val,
+                    "volume_formatted": format_volume(volume_val),
+                    "changes": int(row.get("changes") or 0),
+                    "changes_ratio": float(row.get("changes_ratio") or 0.0),
+                    "marcap": marcap_val,
+                    "marcap_formatted": format_market_cap(marcap_val) if marcap_val > 0 else "-",
+                    "amount": amount_val,
+                    "amount_formatted": format_market_cap(amount_val) if amount_val > 0 else "-",
+                    "rs": rs_val,
+                    "rs_1m": float(row.get("rs_1m") or 0.0),
+                    "rs_3m": float(row.get("rs_3m") or 0.0),
+                    "rs_6m": float(row.get("rs_6m") or 0.0),
+                    "rs_12m": float(row.get("rs_12m") or 0.0),
+                    "prev_high_52w": breakout["prev_high_52w"],
+                    "prev_high_all_time": breakout["prev_high_all_time"],
+                    "is_52w_high": breakout["is_52w_high"],
+                    "is_all_time_high": breakout["is_all_time_high"],
+                    "pct_from_52w_high": breakout["pct_from_52w_high"],
+                    "pct_from_all_time_high": breakout["pct_from_all_time_high"],
+                }
+                item["drawer_payload"] = build_drawer_payload(item)
+                stocks.append(item)
+        except Exception as e:
+            print(f"Tinybird query failed for market ranking ({safe_tab}/{safe_market}): {e}")
+
+    return {
+        "stocks": stocks,
+        "date": effective_date,
+        "tab": safe_tab,
+        "market": safe_market,
+        "ranking_tabs": RANKING_TABS,
+        "ranking_markets": RANKING_MARKETS,
+    }
+
+

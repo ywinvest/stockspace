@@ -24,6 +24,7 @@
                    hx-get="{{ date_hx_get }}"
                    hx-target="{{ date_hx_target }}"
                    hx-indicator="{{ date_hx_indicator }}"
+                   {% if date_hx_include %}hx-include="{{ date_hx_include }}"{% endif %}
                    class="input input-sm bg-base-100 border-base-300 w-full shadow-xs text-xs sm:text-sm tracking-tighter px-2 cursor-pointer relative">
         </div>
         {% endif %}

@@ -4,18 +4,10 @@
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-6 sm:pt-2 sm:pb-8">
-    {% set subnav_label = '시장 소메뉴' %}
-    {% set subnav_items = [
-        {
-            'href': '/market',
-            'label': '시장 현황',
-            'active': True
-        }
-    ] %}
     {% set date_hx_get = '/partials/markets/status' %}
     {% set date_hx_target = '#market-status-container' %}
     {% set date_hx_indicator = '#market-loading' %}
-    {% include 'partials/_domain_subnav.html' %}
+    {% include 'partials/market/_subnav.html' %}
 
     <div class="relative min-h-[260px]">
         <!-- Spinner -->
