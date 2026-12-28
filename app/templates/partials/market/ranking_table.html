@@ -49,9 +49,7 @@
                             {% endif %}
                         </div>
                         <div class="flex items-center gap-1.5 mt-0.5 text-[11px] font-mono text-base-content/55">
-                            <span class="{% if stock.market == 'KOSPI' %}text-info/80{% else %}text-secondary/80{% endif %} font-semibold">{{ stock.market }}</span>
-                            <span class="hidden md:inline text-base-content/35">·</span>
-                            <span class="hidden md:inline">{{ stock.code }}</span>
+                            <span>{{ stock.code }}</span>
                             {% if tab in ('amount', 'volume', 'marcap') and stock.rs > 0 %}
                             <span class="md:hidden text-base-content/35">·</span>
                             <span class="md:hidden font-bold {% if stock.rs >= 80 %}text-success{% elif stock.rs <= 30 %}text-error{% else %}text-base-content/65{% endif %}">RS {{ "%.0f"|format(stock.rs) }}</span>
