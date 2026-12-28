@@ -1,463 +1,311 @@
 {% extends "base.html" %}
 {% block title %}종목 (RS) - stockspace{% endblock %}
 {% block content %}
-    <style>
-        /* 확실한 Sticky 고정을 위한 강제 CSS */
-        #sticky-header-block {
-            position: -webkit-sticky !important;
-            position: sticky !important;
-            top: calc(64px + var(--domain-subnav-height, 62px)) !important; /* Navbar(64px) + 고정 서브메뉴 아래 */
-            z-index: 30 !important;
-        }
-        
-        .table-pin-rows thead th,
-        .table-pin-rows thead tr th {
-            position: -webkit-sticky !important;
-            position: sticky !important;
-            top: calc(64px + var(--domain-subnav-height, 62px) + var(--sticky-header-height, 60px)) !important;
-            z-index: 20 !important;
-            background-color: var(--color-base-100, #1d232a) !important;
-        }
-    </style>
-    <!-- Drawer Structure -->
-    <div class="drawer drawer-end responsive-drawer" x-data="stockDrawer()" @open-stock-drawer.window="openDrawer($event.detail)" @keydown.escape.window="isOpen = false">
+    <div class="drawer drawer-end responsive-drawer"
+         x-data="stockDrawer()"
+         @open-stock-drawer.window="openDrawer($event.detail)"
+         @keydown.escape.window="isOpen = false">
         <input id="stock-detail-drawer" type="checkbox" class="drawer-toggle" x-model="isOpen" />
+
         <div class="drawer-content">
-            <!-- Main Content -->
             <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-6 sm:pt-2 sm:pb-8 !overflow-visible">
                 {% set date_hx_get = '/partials/stocks/rs' %}
-                {% set date_hx_target = '#rs-table-container' %}
-                {% set date_hx_indicator = '#loading' %}
+                {% set date_hx_target = '#rs-dashboard-container' %}
+                {% set date_hx_indicator = '#rs-loading' %}
                 {% include 'partials/stock/_subnav.html' %}
 
-        <div class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-base-200 rounded-none md:rounded-xl shadow-none md:shadow-2xl relative min-h-[300px] !overflow-visible">
-            
-            <!-- Sticky Header Block -->
-            <div id="sticky-header-block" class="z-30 bg-base-100 rounded-none md:rounded-t-xl border-b border-base-200 shadow-sm transition-all" x-data="facetFilters()">
-                <div class="pt-3 sm:pt-5 md:pt-5 pb-2.5 px-4 sm:px-6">
-                    <!-- Responsive Toolbar: Mobile 2 rows / Desktop 1 row -->
-                    <div class="flex flex-col md:flex-row md:items-center gap-2.5 w-full">
-                        
-                        <!-- Row 1 (Mobile) / Left (Desktop): Tokenized Search Input with Selected Filter Chips Inside -->
-                        <div x-data="{ focused: false, val: '' }" class="w-full md:flex-1 min-w-0">
-                            <label class="input bg-base-200 w-full flex items-center gap-1.5 px-3 cursor-text shadow-sm overflow-x-auto scrollbar-hide transition-colors"
-                                   :class="focused ? 'border-primary' : 'hover:bg-base-300'">
-                                
-                                <!-- Search Icon -->
-                                <svg class="w-4 h-4 shrink-0 transition-colors"
-                                     :class="(focused || val.length > 0) ? 'text-primary' : 'text-base-content/50'"
-                                     aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
-                                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z"/>
-                                </svg>
-
-                                <!-- Selected Filter Chips Inside Input -->
-                                <template x-for="chip in activeChips" :key="chip.category + chip.value">
-                                    <span class="badge badge-sm badge-primary gap-1 shrink-0 cursor-pointer hover:badge-error transition-colors font-medium select-none"
-                                          @click.prevent.stop="removeFilter(chip.category, chip.value)">
-                                        <span x-text="chip.label"></span>
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block h-3 w-3 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                    </span>
-                                </template>
-                                
-                                <!-- Text Input -->
-                                <input x-ref="searchInput"
-                                       type="text" 
-                                       id="searchInput" 
-                                       x-model="val"
-                                       @focus="focused = true"
-                                       @blur="focused = false"
-                                       @keydown.backspace="if (val === '' && activeChips.length > 0) { const last = activeChips[activeChips.length - 1]; removeFilter(last.category, last.value); }"
-                                       class="grow min-w-[60px] outline-none bg-transparent h-full text-sm">
-
-                                <!-- Clear Search Text Button -->
-                                <button type="button"
-                                        x-show="val.length > 0"
-                                        x-cloak
-                                        @click.prevent.stop="val = ''; $nextTick(() => { $refs.searchInput.dispatchEvent(new Event('input')); $refs.searchInput.focus(); })"
-                                        class="btn btn-ghost btn-xs btn-circle text-base-content/50 shrink-0">
-                                    ✕
-                                </button>
-                            </label>
-                        </div>
-
-                        <!-- Row 2 (Mobile) / Right (Desktop): Filter Buttons -->
-                        <div class="flex flex-row items-center gap-2 overflow-x-auto scrollbar-hide w-full md:w-auto shrink-0 whitespace-nowrap">
-                            <!-- Marcap Filter Button -->
-                            <div class="shrink-0">
-                                <button type="button" class="btn bg-base-200 shadow-sm" :class="{ 'border-primary text-primary': openMenu === 'marcap' || filters.marcap.length > 0 }" @click="toggleMenu('marcap')">
-                                    시가총액
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform duration-200" :class="{ 'rotate-180': openMenu === 'marcap' }" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
-                                </button>
-                            </div>
-
-                            <!-- New High Toggle Button -->
-                            <div class="shrink-0">
-                                <button type="button"
-                                        class="btn shadow-sm"
-                                        :class="filters.new_high ? 'btn-primary' : 'bg-base-200'"
-                                        :aria-pressed="filters.new_high"
-                                        @click="toggleNewHigh()">
-                                    신고가
-                                </button>
-                            </div>
+                <!-- Main Async Content Container -->
+                <div class="relative min-h-[360px]">
+                    <!-- Loading Overlay -->
+                    <div id="rs-loading"
+                         x-data
+                         @htmx:after-settle.window="$el.classList.remove('initial-loading')"
+                         class="htmx-indicator initial-loading absolute inset-0 z-30 flex flex-col items-center justify-start bg-base-200/75 backdrop-blur-sm rounded-xl">
+                        <div class="sticky top-48 py-16">
+                            <span class="loading loading-spinner loading-lg text-primary"></span>
                         </div>
                     </div>
-                    
-                    <!-- Expandable Filter Panels -->
-                    <div x-show="openMenu" x-cloak 
-                         x-transition:enter="transition ease-out duration-200"
-                         x-transition:enter-start="opacity-0 -translate-y-2"
-                         x-transition:enter-end="opacity-100 translate-y-0"
-                         class="mt-2 p-3 bg-base-200/50 rounded-lg border border-base-200 flex flex-wrap gap-2">
-                         
-                        <template x-if="openMenu === 'marcap'">
-                            <div class="flex flex-wrap gap-2">
-                                <template x-for="opt in marcapOptions" :key="opt.value">
-                                    <button class="btn btn-sm rounded-full" :class="filters.marcap.includes(opt.value) ? 'btn-primary' : 'btn-ghost border border-base-300 bg-base-100'" @click="toggleFilter('marcap', opt.value)" x-text="opt.label"></button>
-                                </template>
-                            </div>
-                        </template>
-                    </div>
-                </div>
 
-                <!-- Market Underline Tabs -->
-                <div class="w-full px-4 sm:px-6">
-                    <div role="tablist" aria-label="시장 구분" class="grid grid-cols-3 w-full -mb-px">
-                        <template x-for="tab in marketTabs" :key="tab.value || 'all'">
-                            <button type="button"
-                                    role="tab"
-                                    :aria-selected="isMarketActive(tab.value)"
-                                    @click="setMarket(tab.value)"
-                                    class="w-full inline-flex items-baseline justify-center gap-1.5 py-2.5 text-base border-b-2 transition-colors cursor-pointer whitespace-nowrap"
-                                    :class="isMarketActive(tab.value) ? 'border-primary text-base-content font-bold' : 'border-transparent text-base-content/55 hover:text-base-content hover:border-base-content/20 font-medium'">
-                                <span x-text="tab.label"></span>
-                                <span x-show="marketCounts[tab.value] !== null"
-                                      x-cloak
-                                      class="text-xs font-mono tabular-nums"
-                                      :class="isMarketActive(tab.value) ? 'text-primary font-semibold' : 'text-base-content/40 font-normal'"
-                                      x-text="marketCounts[tab.value]"></span>
-                            </button>
-                        </template>
+                    <div id="rs-dashboard-container"
+                         hx-get="/partials/stocks/rs{{ '?date=' + date if date else '' }}"
+                         hx-trigger="load"
+                         hx-indicator="#rs-loading">
                     </div>
                 </div>
-            </div>
-            <!-- Table and Loading Wrapper -->
-            <div class="relative min-h-[200px] z-10">
-                <!-- Loading Indicator -->
-                <div id="loading" x-data @htmx:after-settle.window="$el.classList.remove('initial-loading')" class="htmx-indicator initial-loading absolute inset-0 z-30 flex flex-col items-center justify-start bg-base-100/80 backdrop-blur-sm md:rounded-b-xl">
-                    <div class="sticky top-48 py-12">
-                        <span class="loading loading-spinner loading-lg text-primary"></span>
-                    </div>
-                </div>
-                
-                <div class="w-full" id="rs-table-container" hx-get="/partials/stocks/rs{{ '?date=' + date if date else '' }}" hx-trigger="load" hx-indicator="#loading">
-                    <!-- 테이블이 여기에 렌더링됩니다 -->
-                </div>
-            </div>
+            </main>
         </div>
-    </main>
-        </div>
-        
+
         {% include 'partials/stock/stock_drawer.html' %}
     </div>
 
-    <!-- Facet Filter State (Alpine) -->
     <script>
-        window.alpineFilters = { market: [], marcap: [], new_high: false };
-        
         document.addEventListener('alpine:init', () => {
-            Alpine.data('facetFilters', () => ({
-                openMenu: null,
-                filters: {
-                    market: [],
-                    marcap: [],
-                    new_high: false
-                },
-                marketTabs: [
-                    { value: '', label: '전체' },
-                    { value: 'KOSPI', label: '코스피' },
-                    { value: 'KOSDAQ', label: '코스닥' }
-                ],
-                marketCounts: {
-                    '': null,
-                    KOSPI: null,
-                    KOSDAQ: null
-                },
-                marcapOptions: [
-                    { value: '2000', label: '2천억 이상' },
-                    { value: '5000', label: '5천억 이상' },
-                    { value: '10000', label: '1조 이상' }
-                ],
-                init() {
-                    // Set default selected for market (empty means all markets)
-                    this.filters.market = [];
-                    // 기본적으로 2천억 이상 필터 적용
-                    this.filters.marcap = ['2000'];
-                    this.filters.new_high = false;
-                    window.alpineFilters = this.filters;
-                    
-                    this.$watch('filters', (val) => {
-                        window.alpineFilters = val;
-                        window.dispatchEvent(new CustomEvent('alpine-filters-updated'));
-                    }, { deep: true });
-
-                    window.addEventListener('rs-market-counts-updated', (e) => {
-                        if (e.detail) {
-                            this.marketCounts = e.detail;
-                        }
-                    });
-                },
-                setMarket(value) {
-                    this.filters.market = value ? [value] : [];
-                },
-                isMarketActive(value) {
-                    return value ? this.filters.market.includes(value) : this.filters.market.length === 0;
-                },
-                toggleMenu(menu) {
-                    this.openMenu = this.openMenu === menu ? null : menu;
-                },
-                toggleNewHigh() {
-                    this.filters.new_high = !this.filters.new_high;
-                },
-                toggleFilter(category, value) {
-                    if (this.filters[category].includes(value)) {
-                        this.filters[category] = [];
-                    } else {
-                        this.filters[category] = [value];
-                    }
-                },
-                removeFilter(category, value) {
-                    const idx = this.filters[category].indexOf(value);
-                    if (idx !== -1) {
-                        this.filters[category].splice(idx, 1);
-                    }
-                },
-                get activeChips() {
-                    let chips = [];
-                    this.filters.marcap.forEach(val => {
-                        const opt = this.marcapOptions.find(o => o.value === val);
-                        if(opt) chips.push({ category: 'marcap', value: val, label: opt.label });
-                    });
-                    return chips;
-                }
-            }));
-        });
-    </script>
-
-    <!-- Client-side filtering and sorting script -->
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const searchInput = document.getElementById('searchInput');
-            let currentSortCol = 'rs_rank';
-            let currentSortOrder = 'asc';
-
-            function handleSort(col) {
-                if (currentSortCol === col) {
-                    currentSortOrder = currentSortOrder === 'asc' ? 'desc' : 'asc';
-                } else {
-                    currentSortCol = col;
-                    currentSortOrder = 'asc';
-                }
-                applyFiltersAndSort();
-            }
-
-            let allRows = [];
-            let filteredRows = [];
-            let currentPage = 1;
             const PAGE_SIZE = 50;
-            let observer = null;
 
-            function applyFiltersAndSort() {
-                const search = searchInput.value.toLowerCase();
-                
-                // Read from Alpine state
-                const activeMarkets = window.alpineFilters.market || [];
-                const activeMarcaps = window.alpineFilters.marcap || [];
-                const isNewHighOnly = Boolean(window.alpineFilters.new_high);
-                
-                // For market cap, we find the minimum selected threshold
-                let minMarcap = 0;
-                if (activeMarcaps.length > 0) {
-                    const thresholds = activeMarcaps.map(v => parseInt(v) * 100000000);
-                    minMarcap = Math.min(...thresholds);
+            const calcBucketDist = (items, getKey, keys) => {
+                const counts = Object.fromEntries(keys.map((k) => [k, 0]));
+                for (const item of items) {
+                    const k = getKey(item);
+                    if (k in counts) counts[k] += 1;
                 }
+                const total = items.length;
+                const pcts = Object.fromEntries(
+                    keys.map((k) => [k, total > 0 ? (counts[k] / total) * 100 : 0])
+                );
+                return { counts, pcts, total };
+            };
 
-                // Filtering & per-market counting (excluding market tab itself so all tab counts stay accurate)
-                let totalCount = 0;
-                let kospiCount = 0;
-                let kosdaqCount = 0;
-                filteredRows = [];
-
-                for (const row of allRows) {
-                    const rowName = (row.dataset.name || "").toLowerCase();
-                    const rowCode = (row.dataset.code || "").toLowerCase();
-                    const rowMarket = row.dataset.market || "";
-                    const rowMarcap = parseFloat(row.dataset.marcap) || 0;
-                    const rowIs52wHigh = row.dataset.is_52w_high === "true";
-                    const rowIsAllTimeHigh = row.dataset.is_all_time_high === "true";
-
-                    const matchSearch = rowName.includes(search) || rowCode.includes(search);
-                    const matchMarcap = minMarcap === 0 || rowMarcap >= minMarcap;
-                    const matchNewHigh = !isNewHighOnly || rowIs52wHigh || rowIsAllTimeHigh;
-
-                    if (!(matchSearch && matchMarcap && matchNewHigh)) continue;
-
-                    totalCount++;
-                    if (rowMarket.startsWith('KOSPI')) kospiCount++;
-                    else if (rowMarket.startsWith('KOSDAQ')) kosdaqCount++;
-
-                    const matchMarket = activeMarkets.length === 0 || activeMarkets.some(m => rowMarket.startsWith(m));
-                    if (matchMarket) {
-                        filteredRows.push(row);
+            Alpine.data('rsDashboard', (itemsMeta) => ({
+                itemsMeta: itemsMeta || [],
+                accelOnly: false,
+                market: '',
+                amountBucket: '',
+                marcapBucket: '',
+                viewMode: (() => {
+                    try {
+                        return localStorage.getItem('rsViewMode') === 'card' ? 'card' : 'table';
+                    } catch (_) {
+                        return 'table';
                     }
-                }
+                })(),
+                sortCol: 'rs_rank',
+                sortOrder: 'asc',
+                renderedCount: 0,
+                filteredTotal: 0,
 
-                // Sorting
-                window.TableSort.sortRowsByDataset(filteredRows, currentSortCol, currentSortOrder);
+                _allRows: [],
+                _allCards: [],
+                _filteredItems: [],
+                _observer: null,
+                _payloadMap: null,
 
-                // Reset pagination and render
-                currentPage = 1;
-                renderPage();
-                updateSortIcons();
-
-                // Update per-market tab counts
-                window.dispatchEvent(new CustomEvent('rs-market-counts-updated', {
-                    detail: {
-                        '': totalCount,
-                        KOSPI: kospiCount,
-                        KOSDAQ: kosdaqCount
+                init() {
+                    const rowTpl = document.getElementById('rs-rows-template');
+                    if (rowTpl) {
+                        this._allRows = Array.from(rowTpl.content.querySelectorAll('tr.stock-row'));
                     }
-                }));
-            }
+                    const cardTpl = document.getElementById('rs-cards-template');
+                    if (cardTpl) {
+                        this._allCards = Array.from(cardTpl.content.querySelectorAll('article.rs-card'));
+                    }
 
-            function renderPage() {
-                const tbody = document.getElementById('rs-table-body');
-                if (!tbody) return;
-                
-                tbody.innerHTML = '';
-                
-                if (filteredRows.length === 0) {
-                    tbody.innerHTML = `
-                        <tr>
-                            <td colspan="12" class="text-center py-20">
-                                <p class="text-base-content/50">조건에 맞는 종목이 없습니다.</p>
-                            </td>
-                        </tr>
-                    `;
-                    return;
-                }
-                
-                const fragment = document.createDocumentFragment();
-                const rowsToRender = filteredRows.slice(0, currentPage * PAGE_SIZE);
-                
-                rowsToRender.forEach(row => {
-                    // cloneNode ensures we don't remove the original row from template.content
-                    fragment.appendChild(row.cloneNode(true));
-                });
-                tbody.appendChild(fragment);
+                    this.$nextTick(() => {
+                        this.rebuildList();
+                        this.setupInfiniteScroll();
+                    });
+                },
 
-                setupObserver(tbody);
-            }
+                destroy() {
+                    if (this._observer) {
+                        this._observer.disconnect();
+                        this._observer = null;
+                    }
+                },
 
-            function loadMore() {
-                if (currentPage * PAGE_SIZE >= filteredRows.length) return;
-                
-                const tbody = document.getElementById('rs-table-body');
-                if (!tbody) return;
+                setupInfiniteScroll() {
+                    if (this._observer) {
+                        this._observer.disconnect();
+                    }
+                    const sentinel = document.getElementById('rs-scroll-sentinel');
+                    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
 
-                const fragment = document.createDocumentFragment();
-                const startIndex = currentPage * PAGE_SIZE;
-                currentPage++;
-                const endIndex = currentPage * PAGE_SIZE;
-                
-                const rowsToRender = filteredRows.slice(startIndex, endIndex);
-                rowsToRender.forEach(row => {
-                    fragment.appendChild(row.cloneNode(true));
-                });
-                
-                tbody.appendChild(fragment);
-                setupObserver(tbody);
-            }
-
-            function setupObserver(tbody) {
-                if (observer) observer.disconnect();
-                
-                const lastRow = tbody.lastElementChild;
-                if (lastRow && (currentPage * PAGE_SIZE) < filteredRows.length) {
-                    if (!observer) {
-                        observer = new IntersectionObserver((entries) => {
-                            if (entries[0].isIntersecting) {
-                                loadMore();
+                    this._observer = new IntersectionObserver(
+                        (entries) => {
+                            if (entries[0] && entries[0].isIntersecting) {
+                                this.appendNextBatch();
                             }
-                        }, { rootMargin: "200px" });
+                        },
+                        { rootMargin: '250px' }
+                    );
+                    this._observer.observe(sentinel);
+                },
+
+                setViewMode(mode) {
+                    const next = mode === 'card' ? 'card' : 'table';
+                    if (this.viewMode === next) return;
+                    this.viewMode = next;
+                    try {
+                        localStorage.setItem('rsViewMode', this.viewMode);
+                    } catch (_) {}
+                    this.$nextTick(() => this.rebuildList());
+                },
+
+                setSort(col) {
+                    if (this.sortCol === col) {
+                        this.sortOrder = this.sortOrder === 'desc' ? 'asc' : 'desc';
+                    } else {
+                        this.sortCol = col;
+                        this.sortOrder = (col === 'rs_rank' || col === 'name' || col === 'market') ? 'asc' : 'desc';
                     }
-                    observer.observe(lastRow);
-                }
-            }
-            
-            function updateSortIcons() {
-                document.querySelectorAll('th[data-sort]').forEach(th => {
-                    const icon = th.querySelector('.sort-icon');
-                    if(icon) icon.innerHTML = '';
-                    th.classList.remove('text-primary');
-                    if (th.dataset.sort === currentSortCol) {
-                        th.classList.add('text-primary');
-                        if(icon) {
-                            icon.innerHTML = currentSortOrder === 'asc' ? '▲' : '▼';
+                    this.rebuildList();
+                },
+
+                setAccelOnly(val) {
+                    this.accelOnly = val;
+                    this.rebuildList();
+                },
+
+                toggleAccelOnly() {
+                    this.accelOnly = !this.accelOnly;
+                    this.rebuildList();
+                },
+
+                toggleMarket(m) {
+                    this.market = this.market === m ? '' : m;
+                    this.rebuildList();
+                },
+
+                toggleAmount(b) {
+                    this.amountBucket = this.amountBucket === b ? '' : b;
+                    this.rebuildList();
+                },
+
+                toggleMarcap(b) {
+                    this.marcapBucket = this.marcapBucket === b ? '' : b;
+                    this.rebuildList();
+                },
+
+                resetFilters() {
+                    this.accelOnly = false;
+                    this.market = '';
+                    this.amountBucket = '';
+                    this.marcapBucket = '';
+                    this.rebuildList();
+                },
+
+                get hasActiveFilters() {
+                    return this.accelOnly || this.market !== '' || this.amountBucket !== '' || this.marcapBucket !== '';
+                },
+
+                getAmountBucket(amount) {
+                    const n = Number(amount || 0);
+                    if (n >= 50000000000) return 'over500';
+                    if (n >= 10000000000) return '100to500';
+                    return 'under100';
+                },
+
+                getMarcapBucket(marcap) {
+                    const n = Number(marcap || 0);
+                    if (n >= 1000000000000) return 'over10000';
+                    if (n >= 200000000000) return '2000to10000';
+                    return 'under2000';
+                },
+
+                get baseScopedItems() {
+                    return this.itemsMeta.filter((m) => {
+                        if (this.accelOnly && !m.accel) return false;
+                        if (this.market && m.market !== this.market) return false;
+                        return true;
+                    });
+                },
+
+                get marketDist() {
+                    const scoped = this.itemsMeta.filter((m) => !this.accelOnly || m.accel);
+                    return calcBucketDist(
+                        scoped,
+                        (m) => (m.market === 'KOSPI' ? 'KOSPI' : 'KOSDAQ'),
+                        ['KOSPI', 'KOSDAQ']
+                    );
+                },
+
+                get amountDist() {
+                    return calcBucketDist(
+                        this.baseScopedItems,
+                        (m) => this.getAmountBucket(m.amount),
+                        ['under100', '100to500', 'over500']
+                    );
+                },
+
+                get marcapDist() {
+                    return calcBucketDist(
+                        this.baseScopedItems,
+                        (m) => this.getMarcapBucket(m.marcap),
+                        ['under2000', '2000to10000', 'over10000']
+                    );
+                },
+
+                matches(isAccel, market, amount, marcap) {
+                    if (this.accelOnly && !isAccel) return false;
+                    if (this.market && market !== this.market) return false;
+                    if (this.amountBucket && this.getAmountBucket(amount) !== this.amountBucket) return false;
+                    if (this.marcapBucket && this.getMarcapBucket(marcap) !== this.marcapBucket) return false;
+                    return true;
+                },
+
+                get visibleCount() {
+                    return this.itemsMeta.filter((m) => this.matches(m.accel, m.market, m.amount, m.marcap)).length;
+                },
+
+                get hasMore() {
+                    return this.renderedCount < this.filteredTotal;
+                },
+
+                rebuildList() {
+                    const source = this.viewMode === 'card' ? this._allCards : this._allRows;
+                    const matched = source.filter((el) =>
+                        this.matches(
+                            el.dataset.accel === 'true',
+                            el.dataset.market || '',
+                            el.dataset.amount || 0,
+                            el.dataset.marcap || 0
+                        )
+                    );
+
+                    if (window.TableSort) {
+                        window.TableSort.sortRowsByDataset(matched, this.sortCol, this.sortOrder);
+                    }
+
+                    this._filteredItems = matched;
+                    this.filteredTotal = matched.length;
+                    this.renderedCount = 0;
+
+                    const tbody = document.getElementById('rs-leader-table-body');
+                    const cardGrid = document.getElementById('rs-leader-card-grid');
+                    if (tbody) tbody.textContent = '';
+                    if (cardGrid) cardGrid.textContent = '';
+
+                    this.appendNextBatch();
+                },
+
+                appendNextBatch() {
+                    if (this.renderedCount >= this.filteredTotal) return;
+                    const container =
+                        this.viewMode === 'card'
+                            ? document.getElementById('rs-leader-card-grid')
+                            : document.getElementById('rs-leader-table-body');
+                    if (!container) return;
+
+                    const nextEnd = Math.min(this.renderedCount + PAGE_SIZE, this.filteredTotal);
+                    const frag = document.createDocumentFragment();
+                    for (let i = this.renderedCount; i < nextEnd; i++) {
+                        frag.appendChild(this._filteredItems[i].cloneNode(true));
+                    }
+                    container.appendChild(frag);
+                    this.renderedCount = nextEnd;
+                },
+
+                handleListClick(event) {
+                    const target = event.target.closest('[data-code]');
+                    if (!target) return;
+                    const code = target.dataset.code;
+                    if (code) this.openStock(code);
+                },
+
+                openStock(code) {
+                    if (!this._payloadMap) {
+                        const el = document.getElementById('rs-drawer-payloads');
+                        try {
+                            this._payloadMap = el ? JSON.parse(el.textContent || '{}') : {};
+                        } catch (_) {
+                            this._payloadMap = {};
                         }
                     }
-                });
-            }
-
-            // Event Listeners for Filters
-            searchInput.addEventListener('input', applyFiltersAndSort);
-            window.addEventListener('alpine-filters-updated', applyFiltersAndSort);
-
-            // Add click listener for sortable headers and rows (Event Delegation)
-            const tableContainer = document.getElementById('rs-table-container');
-            if (tableContainer) {
-                tableContainer.addEventListener('click', (e) => {
-                    const sortHeader = e.target.closest('th[data-sort]');
-                    if (sortHeader) {
-                        handleSort(sortHeader.dataset.sort);
-                        return;
+                    const payload = this._payloadMap[code];
+                    if (payload) {
+                        this.$dispatch('open-stock-drawer', payload);
                     }
-                    const row = e.target.closest('.stock-row');
-                    if (row) {
-                        const data = { ...row.dataset };
-                        window.dispatchEvent(new CustomEvent('open-stock-drawer', { detail: data }));
-                    }
-                });
-            }
-
-            // HTMX Load event (when table is rendered)
-            document.body.addEventListener('htmx:afterSwap', function(evt) {
-                if(evt.detail.target.id === 'rs-table-container') {
-                    
-                    const template = document.getElementById('all-rows-template');
-                    if (template) {
-                        allRows = Array.from(template.content.querySelectorAll('tr.stock-row'));
-                    } else {
-                        allRows = [];
-                    }
-
-
-                    // Reset sort to default if new data loaded
-                    currentSortCol = 'rs_rank';
-                    currentSortOrder = 'asc';
-                    applyFiltersAndSort();
-                }
-            });
-            // Sticky header observer for table headers
-            const stickyHeader = document.getElementById('sticky-header-block');
-            if (stickyHeader) {
-                const resizeObserver = new ResizeObserver(entries => {
-                    for (let entry of entries) {
-                        document.documentElement.style.setProperty('--sticky-header-height', entry.target.offsetHeight + 'px');
-                    }
-                });
-                resizeObserver.observe(stickyHeader);
-            }
+                },
+            }));
         });
     </script>
 {% endblock %}

@@ -5,6 +5,7 @@ from .latest_market_indices import latest_market_indices
 from .new_high_stocks import new_high_stocks
 from .new_high_breadth_history import new_high_breadth_history
 from .market_ranking_stocks import market_ranking_stocks
+from .rs_leader_stocks import rs_leader_stocks
 
 __all__ = [
     "top_rs_stocks",
@@ -14,4 +15,5 @@ __all__ = [
     "new_high_stocks",
     "new_high_breadth_history",
     "market_ranking_stocks",
+    "rs_leader_stocks",
 ]

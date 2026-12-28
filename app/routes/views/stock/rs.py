@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from app.crud.stock import get_latest_rs_date
-from app.crud.stock.rs import get_rs_table_data
+from app.crud.stock.rs import get_rs_dashboard_data
 from app.deps import templates
 from app.routes.views._cache import PAGE_CACHE_HEADERS, select_partial_cache_headers
 
@@ -22,15 +22,15 @@ def stock_rs_dashboard(request: Request, date: str | None = None):
 
 
 @router.get("/partials/stocks/rs", response_class=HTMLResponse)
-def get_rs_table(
+def get_rs_content(
     request: Request,
     date: str | None = None,
 ):
-    """HTMX 요청을 받아 해당 날짜의 전체 RS 데이터를 읽고 table partial을 렌더링"""
-    stocks = get_rs_table_data(date_str=date)
+    """HTMX 요청을 받아 해당 날짜의 RS 80+ 요약 카드·20일 추이 및 종목 목록 파셜을 렌더링"""
+    dashboard = get_rs_dashboard_data(date_str=date)
     return templates.TemplateResponse(
         request=request,
-        name="partials/stock/rs_table.html",
-        context={"stocks": stocks},
-        headers=select_partial_cache_headers(date, has_data=bool(stocks)),
+        name="partials/stock/rs_content.html",
+        context=dashboard,
+        headers=select_partial_cache_headers(date, has_data=bool(dashboard["stocks"])),
     )
