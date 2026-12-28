@@ -9,6 +9,11 @@
         'href': '/stock/new-highs',
         'label': '신고가',
         'active': '/stock/new-highs' in request.url.path
+    },
+    {
+        'href': '/stock/screener',
+        'label': '스크리너',
+        'active': '/stock/screener' in request.url.path
     }
 ] %}
 {% include 'partials/_domain_subnav.html' %}

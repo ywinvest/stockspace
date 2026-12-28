@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from fastapi.responses import RedirectResponse
 
-from app.routes.views.stock import new_highs, rs
+from app.routes.views.stock import new_highs, rs, screener
 
 router = APIRouter(tags=["stock"], include_in_schema=False)
 
@@ -16,3 +16,4 @@ async def stock_index(date: str | None = None):
 
 router.include_router(rs.router)
 router.include_router(new_highs.router)
+router.include_router(screener.router)

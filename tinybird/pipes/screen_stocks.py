@@ -1,0 +1,170 @@
+from tinybird_sdk import define_endpoint, node, p, t
+from tinybird.tokens import app_token
+
+screen_stocks = define_endpoint(
+    "screen_stocks",
+    {
+        "description": "Screen ordinary KRX stocks by trend-following criteria (RS, RS acceleration, MA trend, new highs, market cap, trading value, market, and search query).",
+        "params": {
+            "target_date": p.date().describe("The trading date (YYYY-MM-DD) to screen stocks for"),
+            "search_query": p.string().optional("").describe("Optional search query matching stock name or code"),
+            "market_name": p.string().optional("ALL").describe("Market filter: ALL, KOSPI, or KOSDAQ"),
+            "min_rs": p.float32().optional(0.0).describe("Minimum RS score (0 = no filter)"),
+            "rs_accel": p.uint8().optional(0).describe("1 to filter RS accelerating stocks (1M > 3M > 6M, 6M > 0)"),
+            "ma_trend": p.string().optional("").describe("MA trend filter: stage2, aligned_20_60_120, above_ma20, above_ma60, above_ma240"),
+            "new_high": p.string().optional("").describe("New high filter: 52w or ath"),
+            "marcap_bucket": p.string().optional("").describe("Market cap bucket: over2000, over10000, under2000, 2000to10000"),
+            "min_amount_eok": p.int64().optional(0).describe("Minimum trading value in 100M KRW (억)"),
+            "limit": p.int32().optional(1000).describe("Maximum number of stocks to return"),
+        },
+        "nodes": [
+            node(
+                {
+                    "name": "filtered_stocks",
+                    "sql": """
+                        SELECT
+                            code,
+                            name,
+                            market,
+                            close,
+                            changes,
+                            changes_ratio,
+                            marcap,
+                            amount
+                        FROM krx_daily_stocks
+                        WHERE date = {{Date(target_date)}}
+                          AND amount > 0
+                          AND NOT match(name, '.*스팩.*')
+                          AND NOT match(code, '.*[579KLMNO]$')
+                        {% if defined(market_name) and market_name != 'ALL' and market_name != '' %}
+                          AND market LIKE concat('%', {{String(market_name)}}, '%')
+                        {% end %}
+                        {% if defined(search_query) and search_query != '' %}
+                          AND (
+                              positionCaseInsensitiveUTF8(name, {{String(search_query)}}) > 0
+                              OR positionCaseInsensitiveUTF8(code, {{String(search_query)}}) > 0
+                          )
+                        {% end %}
+                        {% if marcap_bucket == 'over2000' %}
+                          AND marcap >= 200000000000
+                        {% elif marcap_bucket == 'over10000' %}
+                          AND marcap >= 1000000000000
+                        {% elif marcap_bucket == 'under2000' %}
+                          AND marcap > 0 AND marcap < 200000000000
+                        {% elif marcap_bucket == '2000to10000' %}
+                          AND marcap >= 200000000000 AND marcap < 1000000000000
+                        {% end %}
+                        {% if defined(min_amount_eok) %}
+                          AND amount >= {{Int64(min_amount_eok, 0)}} * 100000000
+                        {% end %}
+                    """,
+                }
+            ),
+            node(
+                {
+                    "name": "filtered_adjusted",
+                    "sql": """
+                        SELECT
+                            code,
+                            rs,
+                            rs_1m,
+                            rs_3m,
+                            rs_6m,
+                            rs_12m,
+                            ma20,
+                            ma60,
+                            ma120,
+                            ma240,
+                            prev_high_52w,
+                            prev_high_all_time
+                        FROM krx_daily_adjusted_stocks
+                        WHERE date = {{Date(target_date)}}
+                    """,
+                }
+            ),
+            node(
+                {
+                    "name": "screened",
+                    "sql": """
+                        SELECT
+                            s.name AS name,
+                            s.code AS code,
+                            s.market AS market,
+                            s.close AS close,
+                            s.changes AS changes,
+                            s.changes_ratio AS changes_ratio,
+                            s.marcap AS marcap,
+                            s.amount AS amount,
+                            i.rs AS rs,
+                            i.rs_1m AS rs_1m,
+                            i.rs_3m AS rs_3m,
+                            i.rs_6m AS rs_6m,
+                            i.rs_12m AS rs_12m,
+                            i.ma20 AS ma20,
+                            i.ma60 AS ma60,
+                            i.ma120 AS ma120,
+                            i.ma240 AS ma240,
+                            i.prev_high_52w AS prev_high_52w,
+                            i.prev_high_all_time AS prev_high_all_time
+                        FROM filtered_stocks s
+                        ANY LEFT JOIN filtered_adjusted i
+                          ON s.code = i.code
+                        WHERE 1 = 1
+                        {% if defined(min_rs) %}
+                          AND i.rs >= {{Float32(min_rs, 0.0)}}
+                        {% end %}
+                        {% if defined(rs_accel) %}
+                          AND ({{UInt8(rs_accel, 0)}} = 0 OR (i.rs_6m > 0 AND i.rs_1m > i.rs_3m AND i.rs_3m > i.rs_6m))
+                        {% end %}
+                        {% if ma_trend == 'stage2' %}
+                          AND i.ma240 > 0 AND s.close > i.ma60 AND i.ma60 > i.ma120 AND i.ma120 > i.ma240
+                        {% elif ma_trend == 'aligned_20_60_120' %}
+                          AND i.ma120 > 0 AND s.close > i.ma20 AND i.ma20 > i.ma60 AND i.ma60 > i.ma120
+                        {% elif ma_trend == 'above_ma20' %}
+                          AND i.ma20 > 0 AND s.close > i.ma20
+                        {% elif ma_trend == 'above_ma60' %}
+                          AND i.ma60 > 0 AND s.close > i.ma60
+                        {% elif ma_trend == 'above_ma240' %}
+                          AND i.ma240 > 0 AND s.close > i.ma240
+                        {% end %}
+                        {% if new_high == '52w' %}
+                          AND ((i.prev_high_52w > 0 AND s.close > i.prev_high_52w) OR (i.prev_high_all_time > 0 AND s.close > i.prev_high_all_time))
+                        {% elif new_high == 'ath' %}
+                          AND (i.prev_high_all_time > 0 AND s.close > i.prev_high_all_time)
+                        {% end %}
+                        ORDER BY
+                            i.rs DESC,
+                            i.rs_1m DESC,
+                            i.rs_3m DESC,
+                            i.rs_6m DESC,
+                            i.rs_12m DESC,
+                            s.marcap DESC
+                        LIMIT {{Int32(limit, 1000)}}
+                    """,
+                }
+            ),
+        ],
+        "output": {
+            "name": t.string(),
+            "code": t.string(),
+            "market": t.string(),
+            "close": t.int32(),
+            "changes": t.int32(),
+            "changes_ratio": t.float32(),
+            "marcap": t.int64(),
+            "amount": t.int64(),
+            "rs": t.float32(),
+            "rs_1m": t.float32(),
+            "rs_3m": t.float32(),
+            "rs_6m": t.float32(),
+            "rs_12m": t.float32(),
+            "ma20": t.float32(),
+            "ma60": t.float32(),
+            "ma120": t.float32(),
+            "ma240": t.float32(),
+            "prev_high_52w": t.int32(),
+            "prev_high_all_time": t.int32(),
+        },
+        "tokens": [{"token": app_token, "scope": "READ"}],
+    },
+)
