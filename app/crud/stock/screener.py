@@ -164,6 +164,62 @@ def normalize_screener_params(
     }
 
 
+_CHOSUNG_LIST: tuple[str, ...] = (
+    "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
+    "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ",
+)
+_CHOSUNG_SET: frozenset[str] = frozenset(_CHOSUNG_LIST)
+
+
+def _has_chosung_jamo(text: str) -> bool:
+    """검색어에 한글 초성 자모(ㄱ~ㅎ)가 포함되어 있는지 확인합니다."""
+    return any(ch in _CHOSUNG_SET for ch in text)
+
+
+def _char_to_chosung(ch: str) -> str:
+    """한글 완성형 음절을 초성 자모로 변환하고, 그 외 문자는 소문자로 반환합니다."""
+    code = ord(ch)
+    if 0xAC00 <= code <= 0xD7A3:
+        return _CHOSUNG_LIST[(code - 0xAC00) // 588]
+    return ch.lower()
+
+
+def matches_stock_query(name: str, code: str, query: str) -> bool:
+    """종목명·코드에 대해 일반 부분 일치, 순수 초성(ㅅㅅㅈㅈ), 혼합(삼성ㅈㅈ, SKㅎㅇ) 검색을 수행합니다."""
+    q = query.strip().lower()
+    if not q:
+        return True
+
+    name_lower = name.lower()
+    code_lower = code.lower()
+    if q in name_lower or q in code_lower:
+        return True
+
+    if not _has_chosung_jamo(q):
+        return False
+
+    q_len = len(q)
+    n_len = len(name_lower)
+    if q_len > n_len:
+        return False
+
+    for start in range(n_len - q_len + 1):
+        matched = True
+        for offset in range(q_len):
+            q_ch = q[offset]
+            t_ch = name_lower[start + offset]
+            if q_ch in _CHOSUNG_SET:
+                if _char_to_chosung(t_ch) != q_ch:
+                    matched = False
+                    break
+            elif t_ch != q_ch:
+                matched = False
+                break
+        if matched:
+            return True
+    return False
+
+
 def get_screener_data(
     date_str: str | None = None,
     filters: dict[str, str] | None = None,
@@ -173,6 +229,8 @@ def get_screener_data(
     norm = filters or normalize_screener_params()
     effective_date = date_str or get_latest_rs_date()
 
+    use_chosung_filter = bool(norm["q"] and _has_chosung_jamo(norm["q"]))
+
     market_counts: dict[str, int] = {"ALL": 0, "KOSPI": 0, "KOSDAQ": 0}
     stocks: list[dict[str, Any]] = []
     if effective_date:
@@ -181,7 +239,7 @@ def get_screener_data(
             "market_name": "ALL",
             "limit": limit,
         }
-        if norm["q"]:
+        if norm["q"] and not use_chosung_filter:
             query_params["search_query"] = norm["q"]
         if norm["min_rs"]:
             query_params["min_rs"] = float(norm["min_rs"])
@@ -200,6 +258,11 @@ def get_screener_data(
             res = tinybird.screen_stocks.query(query_params)
             rank_counter = 0
             for row in res.get("data", []):
+                row_name = str(row.get("name") or "")
+                row_code = str(row.get("code") or "")
+                if use_chosung_filter and not matches_stock_query(row_name, row_code, norm["q"]):
+                    continue
+
                 raw_market = str(row.get("market") or "")
                 display_market = "KOSPI" if "KOSPI" in raw_market else "KOSDAQ"
 

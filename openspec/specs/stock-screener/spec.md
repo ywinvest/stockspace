@@ -38,7 +38,11 @@
   - `new_high == 'ath'`: `prev_high_all_time > 0 AND close > prev_high_all_time`
   - `marcap`: `over2000`(`marcap >= 200000000000`), `over10000`(`marcap >= 1000000000000`), `under2000`(`marcap > 0 AND marcap < 200000000000`), `2000to10000`(`marcap >= 200000000000 AND marcap < 1000000000000`)
   - `min_amount_eok > 0`: `amount >= min_amount_eok * 100000000`
-  - `search_query`(비어 있지 않은 검색어 `q`): `positionCaseInsensitiveUTF8(name, search_query) > 0 OR positionCaseInsensitiveUTF8(code, search_query) > 0`
+  - `search_query`(비어 있지 않은 검색어 `q`): 일반 검색어는 Tinybird에서 `positionCaseInsensitiveUTF8(name, search_query) > 0 OR positionCaseInsensitiveUTF8(code, search_query) > 0`으로 필터링하고, 한글 초성 자모(`ㄱ`~`ㅎ`)가 포함된 검색어는 순수 초성(`ㅅㅅㅈㅈ` → `삼성전자`) 및 혼합 검색(`삼성ㅈㅈ`, `SKㅎㅇ`, IME 입력 중 `삼ㅅ`)을 모두 매칭한다
+
+#### Scenario: Korean Chosung and mixed search matching
+- **WHEN** 사용자가 검색창에 `ㅅㅅㅈㅈ`, `삼성ㅈㅈ`, `SKㅎㅇ`, 또는 `ㅇㄹ`을 입력한다
+- **THEN** 시스템은 Tinybird 스키마 변경 없이 유니코드 초성 매칭을 수행하여 각각 `삼성전자`, `SK하이닉스`, `안랩` 등 일치하는 종목과 정확한 시장별(`전체`/`코스피`/`코스닥`) 카운트를 반환한다
 
 ### Requirement: One-Tap Trend-Following Strategy Presets
 시스템은 스크리너 상단에 4개의 추세추종 전략 프리셋 칩을 제공해야 하며(SHALL), 프리셋 클릭 시 해당 전략의 필터 조건을 일괄 세팅하고 서버에서 즉시 재조회해야 한다(MUST).
