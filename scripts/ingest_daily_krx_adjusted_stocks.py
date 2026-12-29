@@ -67,7 +67,7 @@ def process_single_ticker(
         df["Prev_High_All_Time"] = df["High"].shift(1).cummax()
         valid_low = df["Low"].where(df["Low"] > 0)
         df["Prev_Low_52W"] = valid_low.shift(1).rolling(window="364D", min_periods=1).min()
-        df["Prev_Low_All_Time"] = valid_low.shift(1).cummin()
+        df["Prev_Low_All_Time"] = valid_low.shift(1).cummin().ffill()
 
         df["Code"] = code
         df = df.reset_index()
