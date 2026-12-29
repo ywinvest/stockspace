@@ -29,7 +29,7 @@
 - **THEN** HTMX가 `/partials/stocks/rs?date=YYYY-MM-DD`로 콘텐츠 영역만 교체하고 브라우저 URL과 서브 탭 링크를 갱신하며, 해당일 데이터가 없으면 빈 상태를 표시한다
 
 ### Requirement: Stock Domain Sub-Menu Navigation and Opaque Sticky Sub-Header (RS, New Highs, and Screener)
-시스템은 `종목` 도메인 하위에 `RS`(`/stock/rs`), `신고가`(`/stock/new-highs`, 정상 봉우리 아웃라인 SVG 아이콘), `스크리너`(`/stock/screener`) 소메뉴 네비게이션을 제공해야 하며(SHALL), 데스크톱 상단 Navbar 드롭다운과 상단 완전 불투명(`bg-base-200`) 고정 도메인 서브 헤더(`_domain_subnav.html`, 좌측 가로 스크롤 탭 + 우측 고정 날짜 선택기)를 통해 세 화면을 원클릭으로 전환할 수 있어야 한다(SHALL).
+시스템은 `종목` 도메인 하위에 `RS`(`/stock/rs`, 2곡선 격차 아이콘), `신고가`(`/stock/new-highs`, 저항선 돌파 아이콘), `스크리너`(`/stock/screener`, 깔때기+추출 포인트 아이콘) 소메뉴 네비게이션을 제공해야 하며(SHALL), 데스크톱 상단 Navbar 드롭다운과 상단 완전 불투명(`bg-base-200`) 고정 도메인 서브 헤더(`_domain_subnav.html`, 좌측 가로 스크롤 탭 + 우측 고정 날짜 선택기)를 통해 세 화면을 원클릭으로 전환할 수 있어야 한다(SHALL).
 
 #### Scenario: Desktop navbar stock dropdown and active state
 - **WHEN** 사용자가 데스크톱(`768px` 이상)에서 상단 Navbar의 `종목` 메뉴를 탐색한다
