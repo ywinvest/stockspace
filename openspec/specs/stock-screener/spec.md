@@ -72,7 +72,7 @@
 
 #### Scenario: Viewing individual strategy preset help and official sources via Split Pill
 - **WHEN** 사용자가 각 프리셋 분할 칩(`[ 전략명 | ? ]`)의 우측 `?` 버튼을 클릭한다
-- **THEN** 현재 활성 프리셋 필터 상태는 변경되지 않으며(`@click.stop`), 해당 프리셋 1개 전용 도움말(데스크톱 중앙 모달 / 모바일 바텀시트)이 열려 전략 요약, 적용 필터 기준 체크리스트, 국내 시장 매핑 참고, 공식 출처 외부 링크(`target="_blank" rel="noopener noreferrer"`), 그리고 1-tap `이 프리셋 적용하기` 버튼을 제공한다
+- **THEN** 현재 활성 프리셋 필터 상태는 변경되지 않으며(`@click.stop`), 해당 프리셋 1개 전용 도움말(데스크톱 중앙 모달 / 모바일 `<640px` 바텀시트)이 열려 전략 요약, 적용 필터 기준 체크리스트, 국내 시장 매핑 참고, 공식 출처 외부 링크(`target="_blank" rel="noopener noreferrer"`), 그리고 1-tap `이 프리셋 적용하기` 버튼을 제공하며, 모바일 바텀시트에서는 헤더·드래그 핸들 또는 본문 최상단(`scrollTop <= 0`)에서 아래로 스와이프하여 닫을 수 있다
 
 ### Requirement: Responsive Filter UI, Market Tab Counts, URL/Date Sync, and 50-Row Infinite Scroll Table
 시스템은 모바일(`<768px`)에서 `검색창 + 가로 스크롤 프리셋 칩 + 상세 필터(N) 토글 패널`, 데스크톱(`768px` 이상)에서 인라인 상세 필터 바와 `전체`/`코스피`/`코스닥` 시장 밑줄 탭(각 시장별 매칭 종목 수 실시간 표기)을 제공해야 하며(SHALL), 필터·기준일 변경 시 URL 쿼리 상태를 동기화하고 결과 테이블을 `<template>` 기반 50건 단위 무한 스크롤 및 컬럼 정렬로 렌더링해야 한다(MUST).
