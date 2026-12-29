@@ -1,0 +1,18 @@
+<!-- Main Async Content Container -->
+<div class="relative min-h-[360px]">
+    <!-- Loading Overlay -->
+    <div id="new-highs-loading"
+         x-data
+         @htmx:after-settle.window="if ($event.detail.target && $event.detail.target.id === 'new-highs-container') $el.classList.remove('initial-loading')"
+         class="htmx-indicator initial-loading absolute inset-0 z-30 flex flex-col items-center justify-start bg-base-200/75 backdrop-blur-sm rounded-xl">
+        <div class="sticky top-48 py-16">
+            <span class="loading loading-spinner loading-lg text-primary"></span>
+        </div>
+    </div>
+
+    <div id="new-highs-container"
+         hx-get="/partials/stocks/new-highs{{ '?date=' + date if date else '' }}"
+         hx-trigger="load"
+         hx-indicator="#new-highs-loading">
+    </div>
+</div>

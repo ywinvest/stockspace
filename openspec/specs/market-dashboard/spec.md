@@ -47,13 +47,22 @@
 - **WHEN** 모바일(`lg` 미만) 뷰포트에서 시장 상태 카드가 렌더링된다
 - **THEN** 각 시장의 RS Top 5 중 당일 `changes_ratio`가 가장 높은 `is_top_gainer` 종목 1개만 종가·등락률·돌파 배지와 함께 강조 표시된다
 
-### Requirement: Global Navigation and Mobile Swipe View Transitions
-시스템은 데스크톱 상단 네비게이션 바에서 `시장` 드롭다운(`시장 현황` `/market`, `랭킹` `/market/ranking`) 및 `종목` 드롭다운(`RS 랭킹` `/stock/rs`, `신고가` `/stock/new-highs`) 이동을 지원하고, 모바일 하단 도크에서 `시장`(`/` → `/market`) 및 `종목`(`/stock/rs`) 2탭 이동과 모바일 뷰포트(`768px` 미만) 좌우 수평 스와이프 제스처·View Transitions 애니메이션을 제공해야 한다(SHALL).
+### Requirement: Global Navigation and Mobile Horizontal Swipe ViewPager
+시스템은 데스크톱 상단 네비게이션 바에서 `시장` 드롭다운(`시장 현황` `/market`, `랭킹` `/market/ranking`) 및 `종목` 드롭다운(`RS` `/stock/rs`, `신고가` `/stock/new-highs`, `스크리너` `/stock/screener`) 이동을 지원하고, 모바일 뷰포트(`768px` 미만)에서는 하단 도크(`시장` | `종목`), 도메인별 고정 상단 소메뉴 바(`시장`: `시장 현황` | `랭킹`, `종목`: `RS` | `신고가` | `스크리너` 및 우측 공용 기준일 선택기), 그리고 전체 5개 탭(`[시장 현황, 랭킹, RS, 신고가, 스크리너]`)을 일렬로 연결한 CSS Scroll Snap 기반 가로 ViewPager(`#mobile-pager-track`)를 제공해야 한다(SHALL).
 
 #### Scenario: Desktop market dropdown navigation
 - **WHEN** 사용자가 데스크톱 상단 네비게이션 바의 `시장` 메뉴에 마우스를 올리거나 포커스한다
 - **THEN** `시장 현황`(`/market`)과 `랭킹`(`/market/ranking`) 하위 메뉴 드롭다운이 표시되며, 현재 경로에 해당하는 항목이 활성 상태로 강조된다
 
-#### Scenario: Mobile swipe transition between Market and Stock pages
-- **WHEN** 모바일 뷰포트(`innerWidth < 768`)에서 드로어가 닫힌 상태로 좌우 엣지(`24px`) 및 가로 스크롤/입력 요소를 제외한 영역을 `600ms` 이내에 수평 `70px` 이상(`|dx| > |dy| * 1.5`) 스와이프한다
-- **THEN** `/market*`에서 좌측 스와이프 시 `/stock/rs`로, `/stock/*`에서 우측 스와이프 시 `/market`으로 고정 네비게이션 레이어를 유지한 채 View Transitions 슬라이드 전환이 수행된다
+#### Scenario: Mobile horizontal swipe with live adjacent page preview and domain-scoped subnav
+- **WHEN** 모바일 뷰포트(`innerWidth < 768`)에서 사용자가 현재 탭을 조회한 뒤 좌우로 스와이프한다
+- **THEN** 좌/우 인접 패널이 `/partials/shells/{tab_key}`를 통해 HTMX로 미리 로드되어 드래그 도중 인접 페이지의 실제 콘텐츠가 실시간으로 미리 보이며, 동일 도메인 내 이동(`시장 현황` ↔ `랭킹`, `RS` ↔ `신고가` ↔ `스크리너`) 시 상단 소메뉴 인디케이터가 드래그 진행률에 맞춰 1:1로 보간 이동하고, 스냅 완료 시 URL(`history.replaceState`), `document.title`, 하단 도크 활성 상태 및 각 패널의 독립 세로 스크롤 위치가 유지·동기화된다
+
+#### Scenario: Mobile boundary swipe between Market last sub-menu and Stock first sub-menu
+- **WHEN** 모바일 뷰포트에서 `시장`의 마지막 소메뉴(`랭킹`)에서 다음 방향으로 스와이프하거나 `종목`의 첫 번째 소메뉴(`RS`)에서 이전 방향으로 스와이프한다
+- **THEN** 드래그 중 반대편 도메인의 인접 페이지(`랭킹` ↔ `RS`)가 실시간으로 미리 보이며, 경계를 넘어 전환되면 상단 소메뉴 바가 활성 도메인의 소메뉴만 표시하도록(`시장 현황` | `랭킹` ↔ `RS` | `신고가` | `스크리너`) 전환되고 하단 도크 활성 탭(`시장` ↔ `종목`)도 함께 동기화된다
+
+#### Scenario: Inner horizontal scroll protection on mobile ViewPager
+- **WHEN** 사용자가 모바일 패널 내부의 가로 스크롤 영역(테이블, 필터 칩 등 `.overflow-x-auto`)을 좌우로 스크롤한다
+- **THEN** `overscroll-behavior-x: contain`으로 내부 가로 스크롤이 우선 처리되어 의도치 않은 페이지 전환을 방지한다
+

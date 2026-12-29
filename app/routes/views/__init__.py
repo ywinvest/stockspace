@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from fastapi.responses import RedirectResponse
 
-from app.routes.views import market, stock
+from app.routes.views import market, shells, stock
 
 views_router = APIRouter(include_in_schema=False)
 
@@ -14,3 +14,4 @@ async def index():
 
 views_router.include_router(market.router)
 views_router.include_router(stock.router)
+views_router.include_router(shells.router)
