@@ -16,6 +16,7 @@
         if (!track || !tabsNav || !indicator) return;
 
         const tabsBar = document.getElementById('mobile-tabs-bar');
+        const mobileDateWrapper = document.getElementById('mobile-date-wrapper');
         const panels = Array.from(track.querySelectorAll('.mobile-pager-panel'));
         const tabs = Array.from(tabsNav.querySelectorAll('.mobile-pager-tab'));
         const dockLinks = Array.from(document.querySelectorAll('.mobile-dock a[data-dock-domain]'));
@@ -31,11 +32,25 @@
         let settleTimer = 0;
         let initializedMobile = false;
 
-        const savedScrollY = {};
-        const lastDomainIndex = {
-            market: ssrIndex <= 1 ? ssrIndex : 0,
-            stock: ssrIndex >= 2 ? ssrIndex : 2,
+        const DOMAIN_DEFAULTS = {
+            market: 0,
+            stock: 2,
+            sector: 5,
+            strategy: 6,
         };
+        const DOMAIN_LABELS = {
+            market: '시장 소메뉴',
+            stock: '종목 소메뉴',
+            sector: '섹터',
+            strategy: '전략',
+        };
+        const DATE_ENABLED_DOMAINS = new Set(['market', 'stock']);
+
+        const savedScrollY = {};
+        const lastDomainIndex = { ...DOMAIN_DEFAULTS };
+        if (visibleDomain in lastDomainIndex) {
+            lastDomainIndex[visibleDomain] = ssrIndex;
+        }
 
         function syncTabsBarHeight() {
             if (tabsBar && tabsBar.offsetHeight > 0) {
@@ -49,7 +64,11 @@
 
         function buildTabUrl(panel) {
             const baseHref = panel.dataset.panelHref || '/market';
-            return currentDate ? `${baseHref}?date=${encodeURIComponent(currentDate)}` : baseHref;
+            const domain = panel.dataset.panelDomain || 'market';
+            if (currentDate && DATE_ENABLED_DOMAINS.has(domain)) {
+                return `${baseHref}?date=${encodeURIComponent(currentDate)}`;
+            }
+            return baseHref;
         }
 
         function syncTabHrefs() {
@@ -66,7 +85,12 @@
                 tab.classList.toggle('inline-flex', sameDomain);
                 tab.classList.toggle('hidden', !sameDomain);
             });
-            tabsNav.setAttribute('aria-label', domain === 'market' ? '시장 소메뉴' : '종목 소메뉴');
+            tabsNav.setAttribute('aria-label', DOMAIN_LABELS[domain] || '소메뉴');
+            if (mobileDateWrapper) {
+                const showDate = DATE_ENABLED_DOMAINS.has(domain);
+                mobileDateWrapper.classList.toggle('flex', showDate);
+                mobileDateWrapper.classList.toggle('hidden', !showDate);
+            }
         }
 
         function updateIndicator(progress) {
@@ -357,7 +381,7 @@
                 if (domain === currentDomain) {
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 } else {
-                    const targetIdx = lastDomainIndex[domain] ?? (domain === 'stock' ? 2 : 0);
+                    const targetIdx = lastDomainIndex[domain] ?? DOMAIN_DEFAULTS[domain] ?? 0;
                     goToIndex(targetIdx, true);
                 }
             });

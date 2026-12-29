@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}전략 - stockspace{% endblock %}
+
+{% block content %}
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 md:pt-6 pb-6 sm:pb-8 !overflow-visible">
+    <div class="mobile-panel-body" data-shell-target="strategy">
+        {% include 'partials/shells/strategy.html' %}
+    </div>
+</main>
+{% endblock %}
