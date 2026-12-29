@@ -1,3 +1,4 @@
+{% from 'partials/_icons.html' import icon %}
 {% from 'partials/_menu_badge.html' import menu_badge with context %}
 {% set path = request.url.path %}
 {% if path.startswith('/market/ranking') %}
@@ -210,23 +211,13 @@
                                         <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
                                             <li>
                                                 <a href="/market" class="{% if request.url.path == '/market' %}active font-bold{% endif %}">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                                        <path class="nav-icon-fill" d="M3 16.5a9 9 0 0 1 18 0a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="currentColor" stroke="none" />
-                                                        <path d="M3 16.5a9 9 0 0 1 18 0a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-                                                        <path d="M12 15.2l4.4-5.4" stroke-width="2" />
-                                                        <circle cx="12" cy="15.2" r="1.4" fill="currentColor" stroke="none" />
-                                                    </svg>
-                                                    시장 현황
+                                                    {{ icon('market_status', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
+                                                    <span>시장 현황</span>
                                                 </a>
                                             </li>
                                             <li>
                                                 <a href="/market/ranking" class="{% if '/market/ranking' in request.url.path %}active font-bold{% endif %}">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                                        <path class="nav-icon-fill" d="M3.5 19.5v-5.5a1 1 0 0 1 1-1h4v-3.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1V14h4a1 1 0 0 1 1 1v4.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z" fill="currentColor" stroke="none" />
-                                                        <path d="M3.5 19.5v-5.5a1 1 0 0 1 1-1h4v-3.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1V14h4a1 1 0 0 1 1 1v4.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z" />
-                                                        <path d="M8.5 13v7.5M15.5 14v6.5" stroke-opacity="0.45" />
-                                                        <path d="M12 2.4l.85 1.85 1.95.25-1.45 1.3.38 1.9L12 6.75l-1.73.95.38-1.9-1.45-1.3 1.95-.25L12 2.4Z" fill="currentColor" stroke="none" />
-                                                    </svg>
+                                                    {{ icon('ranking', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
                                                     <span>랭킹</span>
                                                     {{ menu_badge('ranking', 'dropdown') }}
                                                 </a>
@@ -238,45 +229,28 @@
                                     <div class="dropdown dropdown-hover dropdown-bottom p-0">
                                         <a href="/stock/rs" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/stock' in request.url.path %}active{% endif %}">
                                             <span>종목</span>
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                                             </svg>
                                         </a>
                                         <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
                                             <li>
                                                 <a href="/stock/rs" class="{% if '/stock/rs' in request.url.path %}active font-bold{% endif %}">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                                        <rect class="nav-icon-fill" x="3.2" y="3.2" width="17.6" height="17.6" rx="4.5" fill="currentColor" stroke="none" />
-                                                        <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4.5" />
-                                                        <path d="M6.8 15.5c2.6 0 4.2-.8 10.4-1.2" stroke-opacity="0.38" stroke-width="1.7" />
-                                                        <path d="M6.8 15.5c2.8-1.4 5-5.6 10.4-7.2" stroke-width="2.1" />
-                                                        <circle cx="17.2" cy="8.3" r="1.4" fill="currentColor" stroke="none" />
-                                                        <circle cx="17.2" cy="14.3" r="1.2" fill="currentColor" fill-opacity="0.38" stroke="none" />
-                                                    </svg>
+                                                    {{ icon('rs', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
                                                     <span>RS</span>
                                                     {{ menu_badge('rs', 'dropdown') }}
                                                 </a>
                                             </li>
                                             <li>
                                                 <a href="/stock/new-highs" class="{% if '/stock/new-highs' in request.url.path %}active font-bold{% endif %}">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                                        <path class="nav-icon-fill" d="M3.5 11.5h17v6a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5v-6Z" fill="currentColor" stroke="none" />
-                                                        <path d="M3.5 11.5h3.5M10 11.5h2M18.5 11.5h2" stroke-opacity="0.55" stroke-width="1.8" />
-                                                        <path d="M3.5 19.5h17" stroke-opacity="0.4" stroke-width="1.6" />
-                                                        <path d="M4.5 17.5l3.5-3 2.8 1.8 7.2-10.8" stroke-width="2.1" />
-                                                        <path d="M14.4 5.5H18v3.6" stroke-width="2.1" />
-                                                    </svg>
+                                                    {{ icon('new_highs', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
                                                     <span>신고가</span>
                                                     {{ menu_badge('new_highs', 'dropdown') }}
                                                 </a>
                                             </li>
                                             <li>
                                                 <a href="/stock/screener" class="{% if '/stock/screener' in request.url.path %}active font-bold{% endif %}">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                                        <path class="nav-icon-fill" d="M3.5 5.2A1.2 1.2 0 0 1 4.7 4h14.6a1.2 1.2 0 0 1 .9 2l-5.7 6.5a1.5 1.5 0 0 0-.4 1v5.1a1 1 0 0 1-1.5.9l-2.2-1.3a1 1 0 0 1-.5-.9v-3.8a1.5 1.5 0 0 0-.4-1L3.8 6a1.2 1.2 0 0 1-.3-.8Z" fill="currentColor" stroke="none" />
-                                                        <path d="M3.5 5.2A1.2 1.2 0 0 1 4.7 4h14.6a1.2 1.2 0 0 1 .9 2l-5.7 6.5a1.5 1.5 0 0 0-.4 1v5.1a1 1 0 0 1-1.5.9l-2.2-1.3a1 1 0 0 1-.5-.9v-3.8a1.5 1.5 0 0 0-.4-1L3.8 6a1.2 1.2 0 0 1-.3-.8Z" />
-                                                        <circle cx="18.2" cy="16.2" r="2.2" fill="currentColor" stroke="none" />
-                                                    </svg>
+                                                    {{ icon('screener', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
                                                     <span>스크리너</span>
                                                     {{ menu_badge('screener', 'dropdown') }}
                                                 </a>
@@ -432,35 +406,20 @@
                 <a href="/market"
                    data-dock-domain="market"
                    class="{% if '/market' in request.url.path %}dock-active text-primary{% endif %}">
-                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <rect class="dock-icon-fill" x="3.2" y="3.2" width="17.6" height="17.6" rx="4" fill="currentColor" stroke="none" />
-                        <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4" />
-                        <path d="M12.5 3.2v17.6" />
-                        <path d="M12.5 11.5h8.3" />
-                        <rect x="5.4" y="5.4" width="5" height="13.2" rx="1.2" fill="currentColor" fill-opacity="0.24" stroke="none" />
-                    </svg>
+                    {{ icon('market', 'w-6 h-6', fill_cls='dock-icon-fill') }}
                     <span class="dock-label text-[10px]">시장</span>
                 </a>
                 <a href="/stock/rs"
                    data-dock-domain="stock"
                    class="{% if '/stock' in request.url.path %}dock-active text-primary{% endif %}">
-                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M7.5 6.2V5.4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-.8" stroke-opacity="0.45" />
-                        <rect class="dock-icon-fill" x="3.5" y="7.2" width="13.5" height="13.5" rx="3" fill="currentColor" stroke="none" />
-                        <rect x="3.5" y="7.2" width="13.5" height="13.5" rx="3" />
-                        <path d="M6.4 15.6l2.2-2.4 1.8 1.4 3.6-3.8" stroke-width="1.9" />
-                    </svg>
+                    {{ icon('stock', 'w-6 h-6', fill_cls='dock-icon-fill') }}
                     <span class="dock-label text-[10px]">종목</span>
                 </a>
                 <a href="/sector"
                    data-dock-domain="sector"
                    class="dock-coming-soon {% if '/sector' in request.url.path %}dock-active text-primary{% endif %}">
                     <span class="relative inline-flex">
-                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path class="dock-icon-fill" d="M11 13V4.5A8.5 8.5 0 1 0 19.5 13H11Z" fill="currentColor" stroke="none" />
-                            <path d="M11 13V4.5A8.5 8.5 0 1 0 19.5 13H11Z" />
-                            <path d="M14.2 3.3A8.5 8.5 0 0 1 20.7 9.8H14.2V3.3Z" fill="currentColor" fill-opacity="0.28" />
-                        </svg>
+                        {{ icon('sector', 'w-6 h-6', fill_cls='dock-icon-fill') }}
                         <span class="pointer-events-none absolute -top-1 -right-4 px-1 leading-[13px] rounded-full text-[8px] font-bold tracking-tight bg-base-100 border border-base-300 text-base-content/70">Soon</span>
                     </span>
                     <span class="dock-label text-[10px]">섹터</span>
@@ -469,14 +428,7 @@
                    data-dock-domain="strategy"
                    class="dock-coming-soon {% if '/strategy' in request.url.path %}dock-active text-primary{% endif %}">
                     <span class="relative inline-flex">
-                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path class="dock-icon-fill" d="M12 2.8l7.4 2.7v5.6c0 4.6-3.1 8.4-7.4 10.1-4.3-1.7-7.4-5.5-7.4-10.1V5.5L12 2.8Z" fill="currentColor" stroke="none" />
-                            <path d="M12 2.8l7.4 2.7v5.6c0 4.6-3.1 8.4-7.4 10.1-4.3-1.7-7.4-5.5-7.4-10.1V5.5L12 2.8Z" />
-                            <circle cx="9" cy="14" r="1.5" fill="currentColor" stroke="none" />
-                            <circle cx="15" cy="9.5" r="1.5" fill="currentColor" stroke="none" />
-                            <path d="M10.2 13.1l3.6-2.7" stroke-width="1.8" />
-                            <path d="M15 11v4" stroke-opacity="0.55" stroke-width="1.7" />
-                        </svg>
+                        {{ icon('strategy', 'w-6 h-6', fill_cls='dock-icon-fill') }}
                         <span class="pointer-events-none absolute -top-1 -right-4 px-1 leading-[13px] rounded-full text-[8px] font-bold tracking-tight bg-base-100 border border-base-300 text-base-content/70">Soon</span>
                     </span>
                     <span class="dock-label text-[10px]">전략</span>
