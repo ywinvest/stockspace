@@ -140,6 +140,8 @@ python scripts/ingest_daily_krx_adjusted_stocks.py
   - Heavy data sections use `hx-get="/partials/..." hx-trigger="load" hx-indicator="#loading"` to asynchronously swap in HTML fragments from `templates/partials/` (e.g., `templates/partials/stock/rs_table.html`), reserving `/api/*` for JSON REST APIs.
 - **Partial Purity**:
   - Files in `templates/partials/` must be pure HTML fragments without `<!DOCTYPE html>`, `<html>`, `<head>`, or `<body>` tags.
+- **Centralized Inline SVG Icons (`partials/_icons.html`)**:
+  - Manage reusable UI icons (navigation, summary headers, coming-soon cards) in `app/templates/partials/_icons.html` via the `icon(name, cls=..., fill_cls=..., fill_opacity=...)` Jinja2 macro and render them inline (`currentColor`, `aria-hidden="true"`) rather than duplicating raw `<svg>` markup across templates or loading UI icons via `<img src="*.svg">`. Reserve external image files for brand logos and large static illustrations.
 
 ### 5.3 UI/UX & Styling Standards (Tailwind v4 + DaisyUI v5 + Alpine.js)
 - **DaisyUI v5 Semantic Classes**: Prefer DaisyUI components (`card`, `navbar`, `dock`, `drawer`, `badge`, `btn`, `table`, `loading-spinner`) and semantic theme tokens (`bg-base-100`, `bg-base-200`, `text-base-content`, `text-primary`, `badge-success`, `badge-error`) so Light and Dark modes work seamlessly.

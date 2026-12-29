@@ -1,3 +1,4 @@
+{% from 'partials/_icons.html' import icon %}
 {% macro distribution_bar(group_label, title, state_var, toggle_fn, dist_expr, segments) %}
 <div class="space-y-1.5" role="group" aria-label="{{ group_label }}">
     <div class="flex items-center justify-between text-[11px] gap-1">
@@ -50,13 +51,7 @@
             <!-- Left: Large Clickable KPI Tiles -->
             <div class="lg:col-span-5 flex flex-col justify-between gap-3">
                 <div class="flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3.5 11.5h17v6a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5v-6Z" fill="currentColor" fill-opacity="0.14" stroke="none" />
-                        <path d="M3.5 11.5h3.5M10 11.5h2M18.5 11.5h2" stroke-opacity="0.55" stroke-width="1.8" />
-                        <path d="M3.5 19.5h17" stroke-opacity="0.4" stroke-width="1.6" />
-                        <path d="M4.5 17.5l3.5-3 2.8 1.8 7.2-10.8" stroke-width="2.1" />
-                        <path d="M14.4 5.5H18v3.6" stroke-width="2.1" />
-                    </svg>
+                    {{ icon('new_highs', 'h-4 w-4 text-amber-500 shrink-0', fill_opacity='0.14') }}
                     <h2 class="text-sm font-bold tracking-tight">시장 신고가 현황</h2>
                 </div>
 
