@@ -33,6 +33,22 @@ def get_page_shell(
     date: str | None = None,
 ):
     """모바일 ViewPager 인접 탭 프리로드를 위한 경량 페이지 셸 파셜 반환"""
+    if tab_key == "sector":
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/shells/sector.html",
+            context={},
+            headers=PAGE_CACHE_HEADERS,
+        )
+
+    if tab_key == "strategy":
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/shells/strategy.html",
+            context={},
+            headers=PAGE_CACHE_HEADERS,
+        )
+
     resolved_date = date or get_latest_rs_date()
 
     if tab_key == "market":

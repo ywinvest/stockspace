@@ -7,15 +7,21 @@
     {% set active_tab = 'new_highs' %}
 {% elif path.startswith('/stock/screener') %}
     {% set active_tab = 'screener' %}
+{% elif path.startswith('/sector') %}
+    {% set active_tab = 'sector' %}
+{% elif path.startswith('/strategy') %}
+    {% set active_tab = 'strategy' %}
 {% else %}
     {% set active_tab = 'market' %}
 {% endif %}
 {% set mobile_tabs = [
-    {'key': 'market',    'label': '시장 현황', 'href': '/market',          'domain': 'market', 'title': '시장 상황 - stockspace'},
-    {'key': 'ranking',   'label': '랭킹',      'href': '/market/ranking',  'domain': 'market', 'title': '시장 랭킹 - stockspace'},
-    {'key': 'rs',        'label': 'RS',        'href': '/stock/rs',        'domain': 'stock',  'title': '종목 (RS) - stockspace'},
-    {'key': 'new_highs', 'label': '신고가',    'href': '/stock/new-highs', 'domain': 'stock',  'title': '종목 (신고가) - stockspace'},
-    {'key': 'screener',  'label': '스크리너',  'href': '/stock/screener',  'domain': 'stock',  'title': '종목 (스크리너) - stockspace'},
+    {'key': 'market',    'label': '시장 현황', 'href': '/market',          'domain': 'market',   'title': '시장 상황 - stockspace'},
+    {'key': 'ranking',   'label': '랭킹',      'href': '/market/ranking',  'domain': 'market',   'title': '시장 랭킹 - stockspace'},
+    {'key': 'rs',        'label': 'RS',        'href': '/stock/rs',        'domain': 'stock',    'title': '종목 (RS) - stockspace'},
+    {'key': 'new_highs', 'label': '신고가',    'href': '/stock/new-highs', 'domain': 'stock',    'title': '종목 (신고가) - stockspace'},
+    {'key': 'screener',  'label': '스크리너',  'href': '/stock/screener',  'domain': 'stock',    'title': '종목 (스크리너) - stockspace'},
+    {'key': 'sector',    'label': '섹터',      'href': '/sector',          'domain': 'sector',   'title': '섹터 - stockspace'},
+    {'key': 'strategy',  'label': '전략',      'href': '/strategy',        'domain': 'strategy', 'title': '전략 - stockspace'},
 ] %}
 <!DOCTYPE html>
 <html lang="ko">
@@ -126,6 +132,12 @@
         .mobile-dock a.dock-active .dock-icon-fill,
         .site-navbar a.active .nav-icon-fill {
             opacity: 0.16;
+        }
+        .mobile-dock a.dock-coming-soon {
+            transition: opacity 160ms ease;
+        }
+        .mobile-dock a.dock-coming-soon:not(.dock-active) {
+            opacity: 0.55;
         }
 
         /* Desktop (>= 768px): Hide inactive mobile pager panels completely */
@@ -267,6 +279,18 @@
                                         </ul>
                                     </div>
                                 </li>
+                                <li>
+                                    <a href="/sector" class="flex items-center gap-1.5 px-3 py-2 rounded-lg {% if '/sector' in request.url.path %}active{% else %}opacity-70 hover:opacity-100{% endif %}">
+                                        <span>섹터</span>
+                                        <span class="px-1.5 py-0.5 leading-none rounded-full text-[9px] font-bold tracking-tight bg-base-200 border border-base-300 text-base-content/65">Soon</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="/strategy" class="flex items-center gap-1.5 px-3 py-2 rounded-lg {% if '/strategy' in request.url.path %}active{% else %}opacity-70 hover:opacity-100{% endif %}">
+                                        <span>전략</span>
+                                        <span class="px-1.5 py-0.5 leading-none rounded-full text-[9px] font-bold tracking-tight bg-base-200 border border-base-300 text-base-content/65">Soon</span>
+                                    </a>
+                                </li>
                             </ul>
                         </div>
                     </div>
@@ -309,17 +333,25 @@
                 </div>
             </header>
 
-            <!-- Mobile Domain-Scoped Sub-Navigation Bar (Synced with 5-Panel Horizontal ViewPager) -->
-            {% set active_domain = 'stock' if active_tab in ['rs', 'new_highs', 'screener'] else 'market' %}
+            <!-- Mobile Domain-Scoped Sub-Navigation Bar (Synced with 7-Panel Horizontal ViewPager) -->
+            {% if active_tab in ['rs', 'new_highs', 'screener'] %}
+                {% set active_domain = 'stock' %}
+            {% elif active_tab == 'sector' %}
+                {% set active_domain = 'sector' %}
+            {% elif active_tab == 'strategy' %}
+                {% set active_domain = 'strategy' %}
+            {% else %}
+                {% set active_domain = 'market' %}
+            {% endif %}
             <div id="mobile-tabs-bar"
                  class="md:hidden sticky top-16 z-40 bg-base-200 px-4 border-b border-base-300">
                 <div class="flex items-stretch justify-between gap-2">
                     <nav id="mobile-tabs-nav"
-                         aria-label="{{ '시장 소메뉴' if active_domain == 'market' else '종목 소메뉴' }}"
+                         aria-label="{% if active_domain == 'market' %}시장 소메뉴{% elif active_domain == 'stock' %}종목 소메뉴{% elif active_domain == 'sector' %}섹터{% else %}전략{% endif %}"
                          class="relative flex-1 min-w-0 flex overflow-x-auto scrollbar-hide -mb-px">
                         <div class="relative inline-flex items-stretch gap-6 whitespace-nowrap pr-1">
                             {% for tab in mobile_tabs %}
-                            <a href="{{ tab.href }}{{ '?date=' + date if date else '' }}"
+                            <a href="{{ tab.href }}{{ '?date=' + date if (date and tab.domain in ['market', 'stock']) else '' }}"
                                data-pager-tab="{{ tab.key }}"
                                data-pager-index="{{ loop.index0 }}"
                                data-pager-href="{{ tab.href }}"
@@ -336,7 +368,8 @@
                         </div>
                     </nav>
 
-                    <div class="shrink-0 flex items-center py-1.5 w-[112px]">
+                    <div id="mobile-date-wrapper"
+                         class="shrink-0 items-center py-1.5 w-[112px] {% if active_domain in ['sector', 'strategy'] %}hidden{% else %}flex{% endif %}">
                         <input type="date"
                                id="mobile-date-input"
                                name="date"
@@ -392,10 +425,11 @@
                    data-dock-domain="market"
                    class="{% if '/market' in request.url.path %}dock-active text-primary{% endif %}">
                     <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <circle class="dock-icon-fill" cx="12" cy="12" r="9" fill="currentColor" stroke="none" />
-                        <circle cx="12" cy="12" r="9" />
-                        <path d="M3.4 12h17.2" />
-                        <ellipse cx="12" cy="12" rx="4.2" ry="9" />
+                        <rect class="dock-icon-fill" x="3.2" y="3.2" width="17.6" height="17.6" rx="4" fill="currentColor" stroke="none" />
+                        <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4" />
+                        <path d="M12.5 3.2v17.6" />
+                        <path d="M12.5 11.5h8.3" />
+                        <rect x="5.4" y="5.4" width="5" height="13.2" rx="1.2" fill="currentColor" fill-opacity="0.24" stroke="none" />
                     </svg>
                     <span class="dock-label text-[10px]">시장</span>
                 </a>
@@ -409,6 +443,35 @@
                         <path d="M6.4 15.6l2.2-2.4 1.8 1.4 3.6-3.8" stroke-width="1.9" />
                     </svg>
                     <span class="dock-label text-[10px]">종목</span>
+                </a>
+                <a href="/sector"
+                   data-dock-domain="sector"
+                   class="dock-coming-soon {% if '/sector' in request.url.path %}dock-active text-primary{% endif %}">
+                    <span class="relative inline-flex">
+                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path class="dock-icon-fill" d="M11 13V4.5A8.5 8.5 0 1 0 19.5 13H11Z" fill="currentColor" stroke="none" />
+                            <path d="M11 13V4.5A8.5 8.5 0 1 0 19.5 13H11Z" />
+                            <path d="M14.2 3.3A8.5 8.5 0 0 1 20.7 9.8H14.2V3.3Z" fill="currentColor" fill-opacity="0.28" />
+                        </svg>
+                        <span class="pointer-events-none absolute -top-1 -right-4 px-1 leading-[13px] rounded-full text-[8px] font-bold tracking-tight bg-base-100 border border-base-300 text-base-content/70">Soon</span>
+                    </span>
+                    <span class="dock-label text-[10px]">섹터</span>
+                </a>
+                <a href="/strategy"
+                   data-dock-domain="strategy"
+                   class="dock-coming-soon {% if '/strategy' in request.url.path %}dock-active text-primary{% endif %}">
+                    <span class="relative inline-flex">
+                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path class="dock-icon-fill" d="M12 2.8l7.4 2.7v5.6c0 4.6-3.1 8.4-7.4 10.1-4.3-1.7-7.4-5.5-7.4-10.1V5.5L12 2.8Z" fill="currentColor" stroke="none" />
+                            <path d="M12 2.8l7.4 2.7v5.6c0 4.6-3.1 8.4-7.4 10.1-4.3-1.7-7.4-5.5-7.4-10.1V5.5L12 2.8Z" />
+                            <circle cx="9" cy="14" r="1.5" fill="currentColor" stroke="none" />
+                            <circle cx="15" cy="9.5" r="1.5" fill="currentColor" stroke="none" />
+                            <path d="M10.2 13.1l3.6-2.7" stroke-width="1.8" />
+                            <path d="M15 11v4" stroke-opacity="0.55" stroke-width="1.7" />
+                        </svg>
+                        <span class="pointer-events-none absolute -top-1 -right-4 px-1 leading-[13px] rounded-full text-[8px] font-bold tracking-tight bg-base-100 border border-base-300 text-base-content/70">Soon</span>
+                    </span>
+                    <span class="dock-label text-[10px]">전략</span>
                 </a>
             </div>
         </div>
