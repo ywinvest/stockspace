@@ -16,24 +16,120 @@ SCREENER_PRESETS: list[dict[str, Any]] = [
             "new_high": "within_25",
             "from_52w_low": "above_30",
         },
+        "help": {
+            "badge": "공식 8대 기준",
+            "summary": "마크 미너비니(Mark Minervini)의 2단계(Stage 2) 상승 추세 선별 공식인 Trend Template을 국내 시장에 맞춰 구현한 전략입니다.",
+            "official_rules": [
+                "현재가 > 150일선 및 200일선",
+                "150일선 > 200일선",
+                "200일 이동평균선이 최소 1개월 이상 상승 추세 (선호 4~5개월)",
+                "50일선 > 150일선 및 200일선",
+                "현재가 > 50일선",
+                "현재가가 52주 저점 대비 +30% 이상 (2017년 저서는 +25%)",
+                "현재가가 52주 고점 대비 -25% 이내",
+                "RS 70 이상 (저자 선호 80~90+)",
+            ],
+            "rules": [
+                "국내 이평선 매핑: 현재가 > 60일선 > 120일선 > 240일선",
+                "240일선 상승 (정확히 20거래일 전 대비)",
+                "52주 저점 대비 +30% 이상 · 52주 고점 대비 -25% 이내",
+                "상대강도(RS) 80 이상 (시장 상위 20% 주도주)",
+            ],
+            "note": "미국 원서의 50·150·200일선은 국내 KRX 표준 이평선 체계(60·120·240일선)로 매핑했습니다.",
+            "sources": [
+                {
+                    "label": "참고 도서: Mark Minervini, 《Trade Like a Stock Market Wizard》 (2013, Ch. 5) · 《Think & Trade Like a Champion》 (2017)",
+                    "url": "",
+                },
+                {
+                    "label": "참고 가이드: Deepvue — Mark Minervini Trend Template 8대 기준 해설",
+                    "url": "https://deepvue.com/screener/minervini-trend-template/",
+                },
+            ],
+        },
     },
     {
         "key": "oneil",
         "label": "오닐 주도주 돌파",
         "desc": "RS 80+ · 52주 신고가 · 100억+",
         "filters": {"min_rs": "80", "new_high": "52w", "min_amount": "100"},
+        "help": {
+            "badge": "CAN SLIM 돌파",
+            "summary": "윌리엄 오닐(William J. O'Neil)의 CAN SLIM 투자법 중 신고가(N)·주도주(L)·수급(S) 가격 돌파 원칙을 적용한 전략입니다.",
+            "official_rules": [
+                "N (New Highs): 베이스 돌파와 함께 52주 신고가 경신",
+                "L (Leader): 시장 상위 주도주 (RS 80+ 선호)",
+                "S (Supply & Demand): 돌파 당일 거래량이 50일 평균 대비 +40~50% 이상 급증",
+            ],
+            "rules": [
+                "종가 기준 52주 신고가 돌파 (당일 종가 > 직전 52주 최고가)",
+                "상대강도(RS) 80 이상",
+                "일 거래대금 100억 원 이상 (유동성·기관 수급 필터)",
+            ],
+            "note": "원서의 돌파 당일 거래량 급증(50일 평균 대비 +40~50%) 조건은 추후 거래량 이동평균 지표 추가 시 확장 예정입니다.",
+            "sources": [
+                {
+                    "label": "참고 도서: William J. O'Neil, 《How to Make Money in Stocks》 (4th Ed., McGraw-Hill)",
+                    "url": "",
+                },
+                {
+                    "label": "참고 가이드: Wikipedia — CAN SLIM 7대 기준 해설",
+                    "url": "https://en.wikipedia.org/wiki/CAN_SLIM",
+                },
+            ],
+        },
     },
     {
         "key": "rs_accel",
         "label": "RS 모멘텀 가속",
         "desc": "RS 80+ · 1M>3M>6M · 20MA 위",
         "filters": {"min_rs": "80", "rs_accel": "1", "ma_trend": "above_ma20"},
+        "help": {
+            "badge": "모멘텀 가속",
+            "summary": "단기 상대강도가 중기·장기 상대강도를 순차적으로 상회(1M > 3M > 6M)하며 20일선 위에서 탄력이 붙는 종목을 선별하는 추세추종 실전 모멘텀 전략입니다.",
+            "rules": [
+                "상대강도(RS) 80 이상",
+                "RS 가속: 1개월 RS > 3개월 RS > 6개월 RS (6개월 RS > 0)",
+                "현재가 > 20일 이동평균선 (단기 상승 추세 유지)",
+            ],
+            "note": "특정 저서의 단일 공식이 아닌, 윌리엄 오닐의 상대강도(RS) 개념과 단기 모멘텀 가속 원리를 결합한 플랫폼 큐레이션 전략입니다.",
+            "sources": [
+                {
+                    "label": "참고 도서: William J. O'Neil, 《How to Make Money in Stocks》 (L: Leader / Relative Price Strength)",
+                    "url": "",
+                },
+                {
+                    "label": "참고 가이드: Wikipedia — CAN SLIM (Leader & Relative Price Strength)",
+                    "url": "https://en.wikipedia.org/wiki/CAN_SLIM",
+                },
+            ],
+        },
     },
     {
         "key": "large_leader",
         "label": "대형 주도주",
         "desc": "시총 1조+ · RS 80+ · 60MA 위",
         "filters": {"marcap": "over10000", "min_rs": "80", "ma_trend": "above_ma60"},
+        "help": {
+            "badge": "기관 · 대형주",
+            "summary": "시가총액 1조 원 이상의 대형주 중 시장 대비 상대강도가 최상위권(RS 80+)이면서 중기 수급선(60일선) 위에서 안정적으로 상승하는 기관 선호 주도주를 선별합니다.",
+            "rules": [
+                "시가총액 1조 원 이상 (대형주 유니버스)",
+                "상대강도(RS) 80 이상",
+                "현재가 > 60일 이동평균선 (중기 수급선 지지)",
+            ],
+            "note": "오닐의 'I(Institutional Sponsorship: 기관 수급)'와 추세추종 리스크 관리 관점을 국내 대형주 시장에 맞춰 구성한 플랫폼 큐레이션 전략입니다.",
+            "sources": [
+                {
+                    "label": "참고 도서: William J. O'Neil, 《How to Make Money in Stocks》 (I: Institutional Sponsorship)",
+                    "url": "",
+                },
+                {
+                    "label": "참고 가이드: Wikipedia — CAN SLIM (Institutional Sponsorship)",
+                    "url": "https://en.wikipedia.org/wiki/CAN_SLIM",
+                },
+            ],
+        },
     },
 ]
 PRESET_MAP: dict[str, dict[str, Any]] = {p["key"]: p for p in SCREENER_PRESETS}

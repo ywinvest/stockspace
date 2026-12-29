@@ -70,6 +70,10 @@
 - **WHEN** 프리셋이 적용된 상태에서 사용자가 개별 필터 조건을 수동 변경하거나 활성 프리셋을 다시 클릭한다
 - **THEN** 개별 필터 변경 시 프리셋 강조는 해제되고 커스텀 조건 조합으로 유지되며, 활성 프리셋 재클릭 시 기본 상태(`marcap=over2000`)로 복원된다
 
+#### Scenario: Viewing individual strategy preset help and official sources via Split Pill
+- **WHEN** 사용자가 각 프리셋 분할 칩(`[ 전략명 | ? ]`)의 우측 `?` 버튼을 클릭한다
+- **THEN** 현재 활성 프리셋 필터 상태는 변경되지 않으며(`@click.stop`), 해당 프리셋 1개 전용 도움말(데스크톱 중앙 모달 / 모바일 바텀시트)이 열려 전략 요약, 적용 필터 기준 체크리스트, 국내 시장 매핑 참고, 공식 출처 외부 링크(`target="_blank" rel="noopener noreferrer"`), 그리고 1-tap `이 프리셋 적용하기` 버튼을 제공한다
+
 ### Requirement: Responsive Filter UI, Market Tab Counts, URL/Date Sync, and 50-Row Infinite Scroll Table
 시스템은 모바일(`<768px`)에서 `검색창 + 가로 스크롤 프리셋 칩 + 상세 필터(N) 토글 패널`, 데스크톱(`768px` 이상)에서 인라인 상세 필터 바와 `전체`/`코스피`/`코스닥` 시장 밑줄 탭(각 시장별 매칭 종목 수 실시간 표기)을 제공해야 하며(SHALL), 필터·기준일 변경 시 URL 쿼리 상태를 동기화하고 결과 테이블을 `<template>` 기반 50건 단위 무한 스크롤 및 컬럼 정렬로 렌더링해야 한다(MUST).
 
