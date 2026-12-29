@@ -34,3 +34,11 @@ Stockspace 웹 애플리케이션 전체의 글로벌 내비게이션(데스크�
 #### Scenario: Mobile boundary swipe across domains (Market ↔ Stock ↔ Sector ↔ Strategy)
 - **WHEN** 모바일 뷰포트에서 도메인 경계(`랭킹` ↔ `RS`, `스크리너` ↔ `섹터`, `섹터` ↔ `전략`)를 넘어 스와이프한다
 - **THEN** 드래그 중 반대편 도메인의 인접 페이지가 실시간으로 미리 보이며, 경계를 넘으면 상단 소메뉴 바가 활성 도메인 탭만 표시하도록 전환되고, `섹터`·`전략` 진입 시 기준일 선택기가 숨겨지며(`?date=` 미부착) 하단 도크 활성 상태도 함께 동기화된다
+
+### Requirement: Centralized Sub-Menu Status Badges (New / Updated)
+시스템은 `app/deps.py`의 전역 `MENU_BADGES` 설정과 공통 매크로(`partials/_menu_badge.html`)를 단일 소스로 사용하여 신규 기능 메뉴(`랭킹`, `신고가`, `스크리너`)에는 로즈 소프트 틴트 둥근 사각 `N` 배지를, 업데이트 메뉴(`RS`)에는 스카이 소프트 틴트 둥근 사각 `U` 배지를 모바일 상단 소메뉴 바·데스크톱 고정 서브 헤더(우상단 위첨자) 및 데스크톱 Navbar 드롭다운(우측 정렬)에 일관되게 표시해야 한다(SHALL).
+
+#### Scenario: Rendering and maintaining sub-menu N/U badges from single config
+- **WHEN** 사용자가 모바일 또는 데스크톱에서 `시장` 및 `종목` 도메인 메뉴를 탐색한다
+- **THEN** `랭킹`·`신고가`·`스크리너`에는 `N`(신규 기능) 배지가, `RS`에는 `U`(업데이트) 배지가 Light/Dark 테마 대비를 유지하며 노출되고, `MENU_BADGES`에서 해당 키를 제거하면 3개 내비게이션 영역에서 동시에 비노출된다
+

@@ -1,3 +1,4 @@
+{% from 'partials/_menu_badge.html' import menu_badge with context %}
 <!-- Shared Domain Sub-Navigation Bar (Desktop Sticky Below Navbar; Mobile uses unified 5-tab pager bar) -->
 <div id="domain-subnav-bar"
      class="hidden md:block sticky top-16 z-40 bg-base-200 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 mb-3 sm:mb-4 border-b border-base-300">
@@ -8,7 +9,10 @@
                 <a href="{{ item.href }}{{ '?date=' + date if date else '' }}"
                    data-base-href="{{ item.href }}"
                    class="domain-subnav-link inline-flex items-center py-2.5 text-lg tracking-tight border-b-2 transition-colors shrink-0 {% if item.active %}border-primary text-base-content font-bold{% else %}border-transparent text-base-content/50 hover:text-base-content hover:border-base-content/20 font-semibold{% endif %}">
-                    <span>{{ item.label }}</span>
+                    <span class="inline-flex items-start gap-0.5">
+                        <span>{{ item.label }}</span>
+                        {% if item.key %}{{ menu_badge(item.key) }}{% endif %}
+                    </span>
                 </a>
                 {% endfor %}
             </div>
