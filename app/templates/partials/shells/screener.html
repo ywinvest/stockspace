@@ -234,7 +234,10 @@
              role="dialog"
              aria-modal="true"
              :aria-label="helpPreset ? helpPreset.label + ' 전략 설명' : '전략 설명'">
-            <div class="modal-box bg-base-100 border border-base-300/70 max-w-lg max-h-[82dvh] sm:max-h-[85vh] flex flex-col p-0 overflow-hidden shadow-2xl"
+            <div data-swipe-sheet
+                 data-swipe-max-width="640"
+                 @swipe-dismiss="closePresetHelp()"
+                 class="modal-box bg-base-100 border border-base-300/70 max-w-lg max-h-[82dvh] sm:max-h-[85vh] flex flex-col p-0 overflow-hidden shadow-2xl"
                  x-show="helpPreset !== null"
                  x-transition:enter="transition ease-out duration-200"
                  x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
@@ -264,7 +267,7 @@
                 </div>
 
                 <!-- Scrollable Body -->
-                <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 space-y-3.5">
+                <div data-swipe-scroll class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 space-y-3.5">
                     <!-- Official Book Criteria (when defined) -->
                     <div x-show="(helpPreset?.help?.official_rules || []).length > 0"
                          class="rounded-lg bg-base-200/55 border border-base-300/60 p-3">

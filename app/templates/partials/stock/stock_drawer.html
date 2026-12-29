@@ -19,28 +19,34 @@
 <div class="drawer-side z-[100]">
     <label for="stock-detail-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
     <!-- w-full on mobile, md:w-[450px] on desktop. Rounded corners only on mobile -->
-    <div class="menu bg-base-100 text-base-content h-[85vh] md:min-h-full w-full md:w-[450px] p-0 flex flex-col rounded-t-3xl md:rounded-none shadow-2xl">
+    <div data-swipe-sheet
+         data-swipe-max-width="768"
+         @swipe-dismiss="isOpen = false"
+         class="menu bg-base-100 text-base-content h-[85vh] md:min-h-full w-full md:w-[450px] p-0 flex flex-col rounded-t-3xl md:rounded-none shadow-2xl">
         <!-- Header -->
-        <div class="sticky top-0 z-20 flex justify-between items-center p-4 border-b border-base-200 bg-base-100/90 backdrop-blur-sm">
-            <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                    <h2 class="text-xl font-bold tracking-tight" x-text="stockData.name || '-'"></h2>
-                    <template x-if="stockData.is_all_time_high === 'true'">
-                        <span class="badge badge-sm badge-error badge-soft font-bold font-mono tracking-tight" title="역사적 신고가">ATH</span>
-                    </template>
-                    <template x-if="stockData.is_all_time_high !== 'true' && stockData.is_52w_high === 'true'">
-                        <span class="badge badge-sm badge-warning badge-soft font-bold font-mono tracking-tight" title="52주 신고가">52WH</span>
-                    </template>
+        <div class="sticky top-0 z-20 px-4 pt-2.5 md:pt-4 pb-3.5 md:pb-4 border-b border-base-200 bg-base-100/90 backdrop-blur-sm">
+            <div class="w-10 h-1 rounded-full bg-base-300 mx-auto mb-2.5 md:hidden" aria-hidden="true"></div>
+            <div class="flex justify-between items-center">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="text-xl font-bold tracking-tight" x-text="stockData.name || '-'"></h2>
+                        <template x-if="stockData.is_all_time_high === 'true'">
+                            <span class="badge badge-sm badge-error badge-soft font-bold font-mono tracking-tight" title="역사적 신고가">ATH</span>
+                        </template>
+                        <template x-if="stockData.is_all_time_high !== 'true' && stockData.is_52w_high === 'true'">
+                            <span class="badge badge-sm badge-warning badge-soft font-bold font-mono tracking-tight" title="52주 신고가">52WH</span>
+                        </template>
+                    </div>
+                    <div class="text-xs font-mono text-base-content/60" x-text="(stockData.code || '-') + ' • ' + (stockData.market || '-')"></div>
                 </div>
-                <div class="text-xs font-mono text-base-content/60" x-text="(stockData.code || '-') + ' • ' + (stockData.market || '-')"></div>
+                <button class="btn btn-sm btn-circle btn-ghost" @click="isOpen = false">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
             </div>
-            <button class="btn btn-sm btn-circle btn-ghost" @click="isOpen = false">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
         </div>
         
         <!-- Scrollable Content -->
-        <div class="flex-1 overflow-y-auto p-4 space-y-6">
+        <div data-swipe-scroll class="flex-1 overflow-y-auto overscroll-contain p-4 space-y-6">
             <!-- Chart Placeholder -->
             <div class="w-full aspect-[4/3] bg-base-200 rounded-xl flex items-center justify-center border border-base-300 shadow-inner">
                 <div class="text-center text-base-content/40">
