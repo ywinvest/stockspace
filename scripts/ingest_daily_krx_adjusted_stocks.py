@@ -62,9 +62,12 @@ def process_single_ticker(
         df["MA120"] = df["Close"].rolling(120).mean()
         df["MA240"] = df["Close"].rolling(240).mean()
 
-        # 3. Calculate 52-Week High (364D) and All-Time High based on previous day's High
+        # 3. Calculate 52-Week (364D) and All-Time High/Low based on previous day's High/Low
         df["Prev_High_52W"] = df["High"].shift(1).rolling(window="364D", min_periods=1).max()
         df["Prev_High_All_Time"] = df["High"].shift(1).cummax()
+        valid_low = df["Low"].where(df["Low"] > 0)
+        df["Prev_Low_52W"] = valid_low.shift(1).rolling(window="364D", min_periods=1).min()
+        df["Prev_Low_All_Time"] = valid_low.shift(1).cummin()
 
         df["Code"] = code
         df = df.reset_index()
@@ -155,6 +158,8 @@ def format_for_tinybird(df: pd.DataFrame, target_date: str) -> pd.DataFrame:
             "MA240": "ma240",
             "Prev_High_52W": "prev_high_52w",
             "Prev_High_All_Time": "prev_high_all_time",
+            "Prev_Low_52W": "prev_low_52w",
+            "Prev_Low_All_Time": "prev_low_all_time",
         }
     )
 
@@ -162,7 +167,16 @@ def format_for_tinybird(df: pd.DataFrame, target_date: str) -> pd.DataFrame:
     df_formatted = df_formatted.replace([float("inf"), float("-inf")], 0.0).fillna(0.0)
 
     # Cast integer columns (Int32, Int64)
-    int32_columns = ["open", "high", "low", "close", "prev_high_52w", "prev_high_all_time"]
+    int32_columns = [
+        "open",
+        "high",
+        "low",
+        "close",
+        "prev_high_52w",
+        "prev_high_all_time",
+        "prev_low_52w",
+        "prev_low_all_time",
+    ]
     for col in int32_columns:
         df_formatted[col] = df_formatted[col].astype("int32")
 
@@ -210,6 +224,8 @@ def format_for_tinybird(df: pd.DataFrame, target_date: str) -> pd.DataFrame:
         "ma240",
         "prev_high_52w",
         "prev_high_all_time",
+        "prev_low_52w",
+        "prev_low_all_time",
     ]
     return df_formatted[final_cols]
 

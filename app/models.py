@@ -33,6 +33,8 @@ class KrxDailyAdjustedStock(SQLModel, table=True):
     change: float
     prev_high_52w: int = Field(default=0)
     prev_high_all_time: int = Field(default=0)
+    prev_low_52w: int = Field(default=0)
+    prev_low_all_time: int = Field(default=0)
 
 
 class KrxDailyStockIndicator(SQLModel, table=True):
