@@ -11,8 +11,9 @@ screen_stocks = define_endpoint(
             "market_name": p.string().optional("ALL").describe("Market filter: ALL, KOSPI, or KOSDAQ"),
             "min_rs": p.float32().optional(0.0).describe("Minimum RS score (0 = no filter)"),
             "rs_accel": p.uint8().optional(0).describe("1 to filter RS accelerating stocks (1M > 3M > 6M, 6M > 0)"),
+            "ma_rising": p.string().optional("").describe("Rising MA filter by exact trading days: ma20/ma60 (5 trading days), ma120/ma240 (20 trading days)"),
             "ma_trend": p.string().optional("").describe("MA trend filter: stage2, aligned_20_60_120, above_ma20, above_ma60, above_ma240"),
-            "new_high": p.string().optional("").describe("New high filter: 52w or ath"),
+            "new_high": p.string().optional("").describe("New high / 52w high proximity filter: 52w, ath, within_10, within_25"),
             "marcap_bucket": p.string().optional("").describe("Market cap bucket: over2000, over10000, under2000, 2000to10000"),
             "min_amount_eok": p.int64().optional(0).describe("Minimum trading value in 100M KRW (억)"),
             "limit": p.int32().optional(1000).describe("Maximum number of stocks to return"),
@@ -26,6 +27,7 @@ screen_stocks = define_endpoint(
                             code,
                             name,
                             market,
+                            high,
                             close,
                             changes,
                             changes_ratio,
@@ -84,6 +86,48 @@ screen_stocks = define_endpoint(
             ),
             node(
                 {
+                    "name": "prev_ma_5d",
+                    "sql": """
+                        SELECT
+                            code,
+                            ma20 AS prev_ma20,
+                            ma60 AS prev_ma60
+                        FROM krx_daily_adjusted_stocks
+                        WHERE date = (
+                            SELECT date
+                            FROM krx_daily_adjusted_stocks
+                            WHERE date < toDate({{Date(target_date)}})
+                              AND date >= toDate({{Date(target_date)}}) - INTERVAL 21 DAY
+                            GROUP BY date
+                            ORDER BY date DESC
+                            LIMIT 1 OFFSET 4
+                        )
+                    """,
+                }
+            ),
+            node(
+                {
+                    "name": "prev_ma_20d",
+                    "sql": """
+                        SELECT
+                            code,
+                            ma120 AS prev_ma120,
+                            ma240 AS prev_ma240
+                        FROM krx_daily_adjusted_stocks
+                        WHERE date = (
+                            SELECT date
+                            FROM krx_daily_adjusted_stocks
+                            WHERE date < toDate({{Date(target_date)}})
+                              AND date >= toDate({{Date(target_date)}}) - INTERVAL 60 DAY
+                            GROUP BY date
+                            ORDER BY date DESC
+                            LIMIT 1 OFFSET 19
+                        )
+                    """,
+                }
+            ),
+            node(
+                {
                     "name": "screened",
                     "sql": """
                         SELECT
@@ -109,12 +153,28 @@ screen_stocks = define_endpoint(
                         FROM filtered_stocks s
                         ANY LEFT JOIN filtered_adjusted i
                           ON s.code = i.code
+                        {% if ma_rising == 'ma20' or ma_rising == 'ma60' %}
+                        ANY LEFT JOIN prev_ma_5d p5
+                          ON s.code = p5.code
+                        {% elif ma_rising == 'ma120' or ma_rising == 'ma240' %}
+                        ANY LEFT JOIN prev_ma_20d p20
+                          ON s.code = p20.code
+                        {% end %}
                         WHERE 1 = 1
                         {% if defined(min_rs) %}
                           AND i.rs >= {{Float32(min_rs, 0.0)}}
                         {% end %}
                         {% if defined(rs_accel) %}
                           AND ({{UInt8(rs_accel, 0)}} = 0 OR (i.rs_6m > 0 AND i.rs_1m > i.rs_3m AND i.rs_3m > i.rs_6m))
+                        {% end %}
+                        {% if ma_rising == 'ma20' %}
+                          AND i.ma20 > 0 AND p5.prev_ma20 > 0 AND i.ma20 > p5.prev_ma20
+                        {% elif ma_rising == 'ma60' %}
+                          AND i.ma60 > 0 AND p5.prev_ma60 > 0 AND i.ma60 > p5.prev_ma60
+                        {% elif ma_rising == 'ma120' %}
+                          AND i.ma120 > 0 AND p20.prev_ma120 > 0 AND i.ma120 > p20.prev_ma120
+                        {% elif ma_rising == 'ma240' %}
+                          AND i.ma240 > 0 AND p20.prev_ma240 > 0 AND i.ma240 > p20.prev_ma240
                         {% end %}
                         {% if ma_trend == 'stage2' %}
                           AND i.ma240 > 0 AND s.close > i.ma60 AND i.ma60 > i.ma120 AND i.ma120 > i.ma240
@@ -131,6 +191,10 @@ screen_stocks = define_endpoint(
                           AND ((i.prev_high_52w > 0 AND s.close > i.prev_high_52w) OR (i.prev_high_all_time > 0 AND s.close > i.prev_high_all_time))
                         {% elif new_high == 'ath' %}
                           AND (i.prev_high_all_time > 0 AND s.close > i.prev_high_all_time)
+                        {% elif new_high == 'within_10' %}
+                          AND (i.prev_high_52w > 0 AND s.close >= greatest(i.prev_high_52w, s.high) * 0.90)
+                        {% elif new_high == 'within_25' %}
+                          AND (i.prev_high_52w > 0 AND s.close >= greatest(i.prev_high_52w, s.high) * 0.75)
                         {% end %}
                         ORDER BY
                             i.rs DESC,

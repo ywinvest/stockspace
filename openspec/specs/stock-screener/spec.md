@@ -29,13 +29,20 @@
   - `above_ma60`: `ma60 > 0 AND close > ma60`
   - `above_ma240`: `ma240 > 0 AND close > ma240`
 
-#### Scenario: RS, RS acceleration, new high, market cap, trading value, and search filters
+#### Scenario: RS, RS acceleration, moving average rising slope, new high, market cap, trading value, and search filters
 - **WHEN** 사용자가 복합 조건을 조합해 조회한다
 - **THEN** 시스템은 다음 조건을 교집합으로 평가한다:
   - `min_rs > 0`: `rs >= min_rs`
   - `rs_accel == 1`: `rs_6m > 0 AND rs_1m > rs_3m AND rs_3m > rs_6m`
+  - `ma_rising`: 실제 거래일 기준 이전 이동평균과 비교하여 상승 중인 종목을 필터링한다
+    - `ma20`: `ma20 > 0 AND prev_ma20_5d > 0 AND ma20 > prev_ma20_5d` (정확히 5거래일 전 대비)
+    - `ma60`: `ma60 > 0 AND prev_ma60_5d > 0 AND ma60 > prev_ma60_5d` (정확히 5거래일 전 대비)
+    - `ma120`: `ma120 > 0 AND prev_ma120_20d > 0 AND ma120 > prev_ma120_20d` (정확히 20거래일 전 대비)
+    - `ma240`: `ma240 > 0 AND prev_ma240_20d > 0 AND ma240 > prev_ma240_20d` (정확히 20거래일 전 대비, 미너비니 공식 기준)
   - `new_high == '52w'`: `(prev_high_52w > 0 AND close > prev_high_52w) OR (prev_high_all_time > 0 AND close > prev_high_all_time)`
   - `new_high == 'ath'`: `prev_high_all_time > 0 AND close > prev_high_all_time`
+  - `new_high == 'within_10'`: `prev_high_52w > 0 AND close >= greatest(prev_high_52w, high) * 0.90`
+  - `new_high == 'within_25'`: `prev_high_52w > 0 AND close >= greatest(prev_high_52w, high) * 0.75`
   - `marcap`: `over2000`(`marcap >= 200000000000`), `over10000`(`marcap >= 1000000000000`), `under2000`(`marcap > 0 AND marcap < 200000000000`), `2000to10000`(`marcap >= 200000000000 AND marcap < 1000000000000`)
   - `min_amount_eok > 0`: `amount >= min_amount_eok * 100000000`
   - `search_query`(비어 있지 않은 검색어 `q`): 일반 검색어는 Tinybird에서 `positionCaseInsensitiveUTF8(name, search_query) > 0 OR positionCaseInsensitiveUTF8(code, search_query) > 0`으로 필터링하고, 한글 초성 자모(`ㄱ`~`ㅎ`)가 포함된 검색어는 순수 초성(`ㅅㅅㅈㅈ` → `삼성전자`) 및 혼합 검색(`삼성ㅈㅈ`, `SKㅎㅇ`, IME 입력 중 `삼ㅅ`)을 모두 매칭한다
@@ -50,7 +57,7 @@
 #### Scenario: Applying each strategy preset
 - **WHEN** 사용자가 4개 프리셋 중 하나를 클릭한다
 - **THEN** 해당 프리셋이 활성 상태로 강조되고 아래 필터 값이 자동 세팅되어 즉시 조회된다:
-  - `미너비니 트렌드`(`minervini`): `min_rs=80`, `ma_trend='stage2'`, 나머지 조건 초기화
+  - `미너비니 트렌드`(`minervini`): `min_rs=80`, `ma_trend='stage2'`, `ma_rising='ma240'`, `new_high='within_25'`, 나머지 조건 초기화
   - `오닐 주도주 돌파`(`oneil`): `min_rs=80`, `new_high='52w'`, `min_amount=100`, 나머지 조건 초기화
   - `RS 모멘텀 가속`(`rs_accel`): `min_rs=80`, `rs_accel=1`, `ma_trend='above_ma20'`, 나머지 조건 초기화
   - `대형 주도주`(`large_leader`): `marcap='over10000'`, `min_rs=80`, `ma_trend='above_ma60'`, 나머지 조건 초기화
