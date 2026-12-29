@@ -29,6 +29,12 @@ krx_daily_adjusted_stocks = define_datasource(
             "prev_high_all_time": t.int32(),
             "prev_low_52w": t.int32(),
             "prev_low_all_time": t.int32(),
+            "volume_ma5": t.int64(),
+            "volume_ma10": t.int64(),
+            "volume_ma20": t.int64(),
+            "volume_ma60": t.int64(),
+            "volume_ma120": t.int64(),
+            "volume_ma240": t.int64(),
         },
         "engine": engine.merge_tree({
             "sorting_key": ["date", "code"],
