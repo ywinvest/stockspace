@@ -116,6 +116,8 @@ def process_single_stock(row, start_date: str, end_date: str | None = None) -> p
         df["MA60"] = df["Close"].rolling(window=60).mean()
         df["MA120"] = df["Close"].rolling(window=120).mean()
         df["MA240"] = df["Close"].rolling(window=240).mean()
+        for w in (5, 10, 20, 60, 120, 240):
+            df[f"Volume_MA{w}"] = df["Volume"].rolling(window=w).mean().round()
         df["Prev_High_52W"] = df["High"].shift(1).rolling(window="364D", min_periods=1).max()
         df["Prev_High_All_Time"] = df["High"].shift(1).cummax()
         valid_low = df["Low"].where(df["Low"] > 0)
@@ -191,6 +193,12 @@ def format_for_tinybird(df: pd.DataFrame) -> pd.DataFrame:
             "Prev_High_All_Time": "prev_high_all_time",
             "Prev_Low_52W": "prev_low_52w",
             "Prev_Low_All_Time": "prev_low_all_time",
+            "Volume_MA5": "volume_ma5",
+            "Volume_MA10": "volume_ma10",
+            "Volume_MA20": "volume_ma20",
+            "Volume_MA60": "volume_ma60",
+            "Volume_MA120": "volume_ma120",
+            "Volume_MA240": "volume_ma240",
         }
     )
 
@@ -210,7 +218,17 @@ def format_for_tinybird(df: pd.DataFrame) -> pd.DataFrame:
     for col in int32_columns:
         df_formatted[col] = df_formatted[col].astype("int32")
 
-    df_formatted["volume"] = df_formatted["volume"].astype("int64")
+    int64_columns = [
+        "volume",
+        "volume_ma5",
+        "volume_ma10",
+        "volume_ma20",
+        "volume_ma60",
+        "volume_ma120",
+        "volume_ma240",
+    ]
+    for col in int64_columns:
+        df_formatted[col] = df_formatted[col].astype("int64")
 
     # Cast float32 columns
     float32_columns = [
@@ -259,6 +277,12 @@ def format_for_tinybird(df: pd.DataFrame) -> pd.DataFrame:
         "prev_high_all_time",
         "prev_low_52w",
         "prev_low_all_time",
+        "volume_ma5",
+        "volume_ma10",
+        "volume_ma20",
+        "volume_ma60",
+        "volume_ma120",
+        "volume_ma240",
     ]
     return df_formatted[final_cols]
 

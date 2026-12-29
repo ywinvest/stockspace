@@ -35,6 +35,12 @@ class KrxDailyAdjustedStock(SQLModel, table=True):
     prev_high_all_time: int = Field(default=0)
     prev_low_52w: int = Field(default=0)
     prev_low_all_time: int = Field(default=0)
+    volume_ma5: int = Field(default=0, sa_column=Column(BigInteger(), default=0))
+    volume_ma10: int = Field(default=0, sa_column=Column(BigInteger(), default=0))
+    volume_ma20: int = Field(default=0, sa_column=Column(BigInteger(), default=0))
+    volume_ma60: int = Field(default=0, sa_column=Column(BigInteger(), default=0))
+    volume_ma120: int = Field(default=0, sa_column=Column(BigInteger(), default=0))
+    volume_ma240: int = Field(default=0, sa_column=Column(BigInteger(), default=0))
 
 
 class KrxDailyStockIndicator(SQLModel, table=True):

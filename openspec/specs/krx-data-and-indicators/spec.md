@@ -29,11 +29,15 @@ KRX 시장 지수(KOSPI·KOSDAQ), 원시 주가·시가총액, 수정주가 시�
 - **THEN** 해당 미달 기간의 RS 및 `252`봉이 필요한 통합 `rs`는 `0`으로 저장되고 충족된 단기 기간 RS만 `1`~`99` 값을 갖는다
 
 ### Requirement: Moving Averages and Prior-Day Reference Highs and Lows
-시스템은 종목별 상장 이래 전체 수정주가 이력을 조회하여 종가 단순이동평균(`ma5`, `ma10`, `ma20`, `ma60`, `ma120`, `ma240`), 전일 고가(`High.shift(1)`) 기준 달력 `364D` 최고가(`prev_high_52w`) 및 누적 최고가(`prev_high_all_time`), 그리고 전일 양수 저가(`Low.where(Low > 0).shift(1)`) 기준 달력 `364D` 최저가(`prev_low_52w`) 및 누적 최저가(`prev_low_all_time`)를 계산해야 한다(SHALL).
+시스템은 종목별 상장 이래 전체 수정주가 이력을 조회하여 종가 단순이동평균(`ma5`, `ma10`, `ma20`, `ma60`, `ma120`, `ma240`), 거래량 단순이동평균(`volume_ma5`, `volume_ma10`, `volume_ma20`, `volume_ma60`, `volume_ma120`, `volume_ma240`), 전일 고가(`High.shift(1)`) 기준 달력 `364D` 최고가(`prev_high_52w`) 및 누적 최고가(`prev_high_all_time`), 그리고 전일 양수 저가(`Low.where(Low > 0).shift(1)`) 기준 달력 `364D` 최저가(`prev_low_52w`) 및 누적 최저가(`prev_low_all_time`)를 계산해야 한다(SHALL).
+
+#### Scenario: Volume moving averages calculation
+- **WHEN** 종목의 수정주가 시계열에서 거래량 이동평균을 산출한다
+- **THEN** 각 주기(`5`, `10`, `20`, `60`, `120`, `240`)에 대해 `Volume.rolling(w).mean().round()`를 계산해 `Int64` 정수(`volume_ma5`~`volume_ma240`)로 저장하며, 상장 후 거래일 수가 `w`봉에 미달하는 결측 구간은 `0`으로 저장한다
 
 #### Scenario: Prior-day high and low baselines excluding intraday wicks and zero-low halts
 - **WHEN** 종목의 수정주가 시계열에서 기준 최고가·최저가를 산출한다
-- **THEN** 당일 고가를 제외한 `High.shift(1)`에 대해 `rolling(window="364D", min_periods=1).max()`로 `prev_high_52w`를, `cummax()`로 `prev_high_all_time`을 계산하고, 거래정지일(`Low <= 0`)을 제외한 `Low.where(Low > 0).shift(1)`에 대해 `rolling(window="364D", min_periods=1).min()`으로 `prev_low_52w`를, `cummin()`으로 `prev_low_all_time`을 정수(`int32`)로 계산하며 상장 첫날 결측값은 `0`으로 저장한다
+- **THEN** 당일 고가를 제외한 `High.shift(1)`에 대해 `rolling(window="364D", min_periods=1).max()`로 `prev_high_52w`를, `cummax()`로 `prev_high_all_time`을 계산하고, 거래정지일(`Low <= 0`)을 제외한 `Low.where(Low > 0).shift(1)`에 대해 `rolling(window="364D", min_periods=1).min()`으로 `prev_low_52w`를, `cummin().ffill()`로 `prev_low_all_time`을 정수(`int32`)로 계산하며 상장 첫날 결측값은 `0`으로 저장한다
 
 ### Requirement: Breakout Flag and High-Distance Derivation
 시스템은 조회 시점에 당일 거래대금(`amount > 0`), 기준 최고가 양수 여부(`prev_high_* > 0`), 당일 종가의 엄격한 초과 돌파(`close > prev_high_*`)를 모두 만족할 때만 신고가 플래그(`is_52w_high`, `is_all_time_high`)를 참으로 판정하고 괴리율(%)을 계산해야 한다(MUST).
