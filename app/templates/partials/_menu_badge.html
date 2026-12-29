@@ -1,0 +1,12 @@
+{% macro menu_badge(key, variant='sup') -%}
+{%- set badge = menu_badges.get(key) -%}
+{%- if badge -%}
+{%- set color_cls = 'bg-rose-500/15 text-rose-500 border-rose-500/25' if badge == 'N' else 'bg-sky-500/15 text-sky-500 border-sky-500/25' -%}
+{%- set title_txt = '신규 기능' if badge == 'N' else '업데이트' -%}
+{%- if variant == 'dropdown' -%}
+<span title="{{ title_txt }}" aria-label="{{ title_txt }}" class="ml-auto inline-flex items-center justify-center w-4 h-4 rounded-[4px] border text-[9px] font-extrabold leading-none shrink-0 {{ color_cls }}">{{ badge }}</span>
+{%- else -%}
+<span title="{{ title_txt }}" aria-label="{{ title_txt }}" class="-mt-0.5 inline-flex items-center justify-center w-3.5 h-3.5 rounded-[4px] border text-[8px] font-extrabold leading-none shrink-0 {{ color_cls }}">{{ badge }}</span>
+{%- endif -%}
+{%- endif -%}
+{%- endmacro %}

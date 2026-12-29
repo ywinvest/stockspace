@@ -10,7 +10,15 @@ if TYPE_CHECKING:
 
     SessionDep = Annotated[Session, Depends(get_session)]
 
+MENU_BADGES: dict[str, str] = {
+    "ranking": "N",
+    "rs": "U",
+    "new_highs": "N",
+    "screener": "N",
+}
+
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+templates.env.globals["menu_badges"] = MENU_BADGES
 
 
 def __getattr__(name: str):

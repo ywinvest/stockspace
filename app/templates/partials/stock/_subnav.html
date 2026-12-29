@@ -1,16 +1,19 @@
 {% set subnav_label = '종목 소메뉴' %}
 {% set subnav_items = [
     {
+        'key': 'rs',
         'href': '/stock/rs',
         'label': 'RS',
         'active': '/stock/rs' in request.url.path
     },
     {
+        'key': 'new_highs',
         'href': '/stock/new-highs',
         'label': '신고가',
         'active': '/stock/new-highs' in request.url.path
     },
     {
+        'key': 'screener',
         'href': '/stock/screener',
         'label': '스크리너',
         'active': '/stock/screener' in request.url.path
