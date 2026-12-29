@@ -8,12 +8,13 @@ SCREENER_PRESETS: list[dict[str, Any]] = [
     {
         "key": "minervini",
         "label": "미너비니 트렌드",
-        "desc": "RS 80+ · 장기정배열(60>120>240) · 240일선 상승(20거래일) · 52주고점 -25% 이내",
+        "desc": "RS 80+ · 장기정배열(60>120>240) · 240일선 상승(20거래일) · 52주고점 -25% 이내 · 52주저점 +30% 이상",
         "filters": {
             "min_rs": "80",
             "ma_trend": "stage2",
             "ma_rising": "ma240",
             "new_high": "within_25",
+            "from_52w_low": "above_30",
         },
     },
     {
@@ -75,6 +76,13 @@ NEW_HIGH_OPTIONS: list[dict[str, str]] = [
     {"value": "within_25", "label": "52주 고점 -25% 이내"},
 ]
 
+FROM_52W_LOW_OPTIONS: list[dict[str, str]] = [
+    {"value": "", "label": "52주 저점 전체"},
+    {"value": "above_30", "label": "52주 저점 +30% 이상"},
+    {"value": "above_50", "label": "52주 저점 +50% 이상"},
+    {"value": "above_100", "label": "52주 저점 +100% 이상"},
+]
+
 MARCAP_OPTIONS: list[dict[str, str]] = [
     {"value": "", "label": "시가총액 전체"},
     {"value": "over2000", "label": "2천억 이상"},
@@ -95,6 +103,7 @@ VALID_MIN_RS = {o["value"] for o in RS_OPTIONS}
 VALID_MA_TRENDS = {o["value"] for o in MA_TREND_OPTIONS}
 VALID_MA_RISINGS = {o["value"] for o in MA_RISING_OPTIONS}
 VALID_NEW_HIGHS = {o["value"] for o in NEW_HIGH_OPTIONS}
+VALID_FROM_52W_LOWS = {o["value"] for o in FROM_52W_LOW_OPTIONS}
 VALID_MARCAPS = {o["value"] for o in MARCAP_OPTIONS}
 VALID_AMOUNTS = {o["value"] for o in AMOUNT_OPTIONS}
 
@@ -107,6 +116,7 @@ def normalize_screener_params(
     ma_trend: str | None = None,
     ma_rising: str | None = None,
     new_high: str | None = None,
+    from_52w_low: str | None = None,
     marcap: str | None = None,
     min_amount: str | None = None,
     preset: str | None = None,
@@ -120,7 +130,7 @@ def normalize_screener_params(
 
     has_any_explicit_filter = any(
         val is not None
-        for val in (q, min_rs, rs_accel, ma_trend, ma_rising, new_high, marcap, min_amount)
+        for val in (q, min_rs, rs_accel, ma_trend, ma_rising, new_high, from_52w_low, marcap, min_amount)
     )
 
     if preset_key and not has_any_explicit_filter:
@@ -130,6 +140,7 @@ def normalize_screener_params(
         raw_ma_trend = preset_filters.get("ma_trend", "")
         raw_ma_rising = preset_filters.get("ma_rising", "")
         raw_new_high = preset_filters.get("new_high", "")
+        raw_from_52w_low = preset_filters.get("from_52w_low", "")
         raw_min_amount = preset_filters.get("min_amount", "")
     else:
         raw_marcap = "over2000" if (marcap is None and not has_any_explicit_filter) else (marcap or "")
@@ -138,6 +149,7 @@ def normalize_screener_params(
         raw_ma_trend = ma_trend or ""
         raw_ma_rising = ma_rising or ""
         raw_new_high = new_high or ""
+        raw_from_52w_low = from_52w_low or ""
         raw_min_amount = min_amount or ""
 
     norm_market = (market or "ALL").strip().upper()
@@ -162,6 +174,10 @@ def normalize_screener_params(
     if norm_new_high not in VALID_NEW_HIGHS:
         norm_new_high = ""
 
+    norm_from_52w_low = raw_from_52w_low.strip().lower()
+    if norm_from_52w_low not in VALID_FROM_52W_LOWS:
+        norm_from_52w_low = ""
+
     norm_marcap = raw_marcap.strip()
     if norm_marcap not in VALID_MARCAPS:
         norm_marcap = ""
@@ -180,6 +196,7 @@ def normalize_screener_params(
         "ma_trend": norm_ma_trend,
         "ma_rising": norm_ma_rising,
         "new_high": norm_new_high,
+        "from_52w_low": norm_from_52w_low,
         "marcap": norm_marcap,
         "min_amount": norm_min_amount,
         "preset": preset_key,
@@ -273,6 +290,8 @@ def get_screener_data(
             query_params["ma_rising"] = norm["ma_rising"]
         if norm["new_high"]:
             query_params["new_high"] = norm["new_high"]
+        if norm["from_52w_low"]:
+            query_params["from_52w_low"] = norm["from_52w_low"]
         if norm["marcap"]:
             query_params["marcap_bucket"] = norm["marcap"]
         if norm["min_amount"]:
