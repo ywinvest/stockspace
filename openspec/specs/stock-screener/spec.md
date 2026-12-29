@@ -43,6 +43,10 @@
   - `new_high == 'ath'`: `prev_high_all_time > 0 AND close > prev_high_all_time`
   - `new_high == 'within_10'`: `prev_high_52w > 0 AND close >= greatest(prev_high_52w, high) * 0.90`
   - `new_high == 'within_25'`: `prev_high_52w > 0 AND close >= greatest(prev_high_52w, high) * 0.75`
+  - `from_52w_low`: 수정주가 기준 당일 저가(`adj_low > 0`)를 포함한 52주 저점 대비 상승폭 필터
+    - `above_30`: `prev_low_52w > 0 AND adj_close >= least(prev_low_52w, if(adj_low > 0, adj_low, prev_low_52w)) * 1.30` (미너비니 공식 6번 기준)
+    - `above_50`: `prev_low_52w > 0 AND adj_close >= least(prev_low_52w, if(adj_low > 0, adj_low, prev_low_52w)) * 1.50`
+    - `above_100`: `prev_low_52w > 0 AND adj_close >= least(prev_low_52w, if(adj_low > 0, adj_low, prev_low_52w)) * 2.00`
   - `marcap`: `over2000`(`marcap >= 200000000000`), `over10000`(`marcap >= 1000000000000`), `under2000`(`marcap > 0 AND marcap < 200000000000`), `2000to10000`(`marcap >= 200000000000 AND marcap < 1000000000000`)
   - `min_amount_eok > 0`: `amount >= min_amount_eok * 100000000`
   - `search_query`(비어 있지 않은 검색어 `q`): 일반 검색어는 Tinybird에서 `positionCaseInsensitiveUTF8(name, search_query) > 0 OR positionCaseInsensitiveUTF8(code, search_query) > 0`으로 필터링하고, 한글 초성 자모(`ㄱ`~`ㅎ`)가 포함된 검색어는 순수 초성(`ㅅㅅㅈㅈ` → `삼성전자`) 및 혼합 검색(`삼성ㅈㅈ`, `SKㅎㅇ`, IME 입력 중 `삼ㅅ`)을 모두 매칭한다
@@ -57,7 +61,7 @@
 #### Scenario: Applying each strategy preset
 - **WHEN** 사용자가 4개 프리셋 중 하나를 클릭한다
 - **THEN** 해당 프리셋이 활성 상태로 강조되고 아래 필터 값이 자동 세팅되어 즉시 조회된다:
-  - `미너비니 트렌드`(`minervini`): `min_rs=80`, `ma_trend='stage2'`, `ma_rising='ma240'`, `new_high='within_25'`, 나머지 조건 초기화
+  - `미너비니 트렌드`(`minervini`): `min_rs=80`, `ma_trend='stage2'`, `ma_rising='ma240'`, `new_high='within_25'`, `from_52w_low='above_30'`, 나머지 조건 초기화
   - `오닐 주도주 돌파`(`oneil`): `min_rs=80`, `new_high='52w'`, `min_amount=100`, 나머지 조건 초기화
   - `RS 모멘텀 가속`(`rs_accel`): `min_rs=80`, `rs_accel=1`, `ma_trend='above_ma20'`, 나머지 조건 초기화
   - `대형 주도주`(`large_leader`): `marcap='over10000'`, `min_rs=80`, `ma_trend='above_ma60'`, 나머지 조건 초기화
