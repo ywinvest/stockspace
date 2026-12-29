@@ -37,7 +37,7 @@
 
 #### Scenario: Opaque sticky domain sub-navigation bar on desktop and mobile
 - **WHEN** 사용자가 `/stock/rs`, `/stock/new-highs`, 또는 `/stock/screener` 페이지를 스크롤하거나 탐색한다
-- **THEN** 상단 Navbar 바로 아래에 완전 불투명 배경의 고정 서브 헤더(`RS` | `신고가` | `스크리너` 가로 스크롤 탭 및 우측 기준일 선택기)가 뒤쪽 콘텐츠 비침 없이 유지되며, 모바일 하단 도크(`시장` | `종목`) 및 좌우 스와이프 네비게이션(`/market*` ↔ `/stock/*`)은 기존과 동일하게 동작한다
+- **THEN** 상단 Navbar 바로 아래에 완전 불투명 배경의 고정 서브 헤더(`RS` | `신고가` | `스크리너` 탭 및 우측 기준일 선택기)가 뒤쪽 콘텐츠 비침 없이 유지되며, 모바일(`768px` 미만)에서는 `RS` ↔ `신고가` ↔ `스크리너` 및 `랭킹` ↔ `RS` 도메인 경계를 실시간 미리보기 가로 ViewPager로 스와이프 전환하고 하단 도크(`시장` | `종목`) 상태를 동기화한다
 
 ### Requirement: RS 80+ Leader Universe and Momentum Acceleration Definition
 시스템은 `rs_leader_stocks` Tinybird 파이프를 통해 지정 거래일(`target_date`)의 보통주(스팩 `.*스팩.*` 및 비보통주 코드 `.*[579KLMNO]$` 제외) 중 거래정지(`amount == 0`)가 아니고 `rs >= 80`인 종목을 `RS 80+` 주도주 풀로 정의해야 하며(SHALL), 이 중 `rs_6m > 0 AND rs_1m > rs_3m AND rs_3m > rs_6m`을 모두 충족하는 종목을 `RS 가속`(`is_rs_accelerating`)으로 판정해야 한다(MUST).

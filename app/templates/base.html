@@ -1,3 +1,22 @@
+{% set path = request.url.path %}
+{% if path.startswith('/market/ranking') %}
+    {% set active_tab = 'ranking' %}
+{% elif path.startswith('/stock/rs') %}
+    {% set active_tab = 'rs' %}
+{% elif path.startswith('/stock/new-highs') %}
+    {% set active_tab = 'new_highs' %}
+{% elif path.startswith('/stock/screener') %}
+    {% set active_tab = 'screener' %}
+{% else %}
+    {% set active_tab = 'market' %}
+{% endif %}
+{% set mobile_tabs = [
+    {'key': 'market',    'label': '시장 현황', 'href': '/market',          'domain': 'market', 'title': '시장 상황 - stockspace'},
+    {'key': 'ranking',   'label': '랭킹',      'href': '/market/ranking',  'domain': 'market', 'title': '시장 랭킹 - stockspace'},
+    {'key': 'rs',        'label': 'RS',        'href': '/stock/rs',        'domain': 'stock',  'title': '종목 (RS) - stockspace'},
+    {'key': 'new_highs', 'label': '신고가',    'href': '/stock/new-highs', 'domain': 'stock',  'title': '종목 (신고가) - stockspace'},
+    {'key': 'screener',  'label': '스크리너',  'href': '/stock/screener',  'domain': 'stock',  'title': '종목 (스크리너) - stockspace'},
+] %}
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -18,11 +37,6 @@
             } else {
                 document.documentElement.setAttribute('data-theme', 'light');
             }
-            const swipeDir = sessionStorage.getItem('swipeNavDir');
-            if (swipeDir === 'left' || swipeDir === 'right') {
-                document.documentElement.dataset.swipeDir = swipeDir;
-                sessionStorage.removeItem('swipeNavDir');
-            }
         } catch (_) {}
     </script>
     <!-- DaisyUI CSS -->
@@ -35,10 +49,12 @@
             --font-mono: "JetBrains Mono", ui-monospace, monospace;
         }
     </style>
+    <!-- Shared Client-Side Table Sort & Page Controllers (must load before Alpine.js) -->
+    <script defer src="/static/js/table_sort.js"></script>
+    <script defer src="/static/js/page_controllers.js"></script>
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <!-- Shared Client-Side Table Sort Utility -->
-    <script defer src="/static/js/table_sort.js"></script>
+    <script defer src="/static/js/mobile_pager.js"></script>
     <style>
         /* TechTrader Official Palette Theme Overrides (DaisyUI v5) */
         :root,
@@ -72,7 +88,7 @@
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
         }
-        
+
         .table-container {
             max-height: 80vh;
             overflow-y: auto;
@@ -100,307 +116,269 @@
             transition: none;
         }
 
-        /* Cross-Document View Transitions for Mobile Swipe Navigation */
-        @view-transition {
-            navigation: auto;
-        }
-
-        .site-navbar {
-            view-transition-name: site-navbar;
-        }
-
-        .mobile-dock {
-            view-transition-name: mobile-dock;
-        }
-
-        @keyframes swipe-out-left {
-            to { transform: translateX(-28%); opacity: 0.2; }
-        }
-        @keyframes swipe-in-right {
-            from { transform: translateX(100%); }
-        }
-        @keyframes swipe-out-right {
-            to { transform: translateX(28%); opacity: 0.2; }
-        }
-        @keyframes swipe-in-left {
-            from { transform: translateX(-100%); }
-        }
-
-        @media (prefers-reduced-motion: no-preference) {
-            html[data-swipe-dir="left"]::view-transition-old(root) {
-                animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both swipe-out-left;
+        /* Desktop (>= 768px): Hide inactive mobile pager panels completely */
+        @media (min-width: 768px) {
+            .mobile-pager-panel[data-ssr-active="false"] {
+                display: none !important;
             }
-            html[data-swipe-dir="left"]::view-transition-new(root) {
-                animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both swipe-in-right;
+        }
+
+        /* Mobile (< 768px): Naver Portal-style Horizontal ViewPager with Native Document Pull-to-Refresh */
+        @media (max-width: 767px) {
+            #mobile-pager-track {
+                display: flex;
+                align-items: flex-start;
+                width: 100%;
+                overflow-x: auto;
+                overflow-y: clip;
+                scroll-snap-type: x mandatory;
+                overscroll-behavior-x: contain;
+                -webkit-overflow-scrolling: touch;
             }
-            html[data-swipe-dir="right"]::view-transition-old(root) {
-                animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both swipe-out-right;
+
+            .mobile-pager-panel {
+                flex: 0 0 100%;
+                width: 100%;
+                min-width: 100%;
+                scroll-snap-align: start;
+                scroll-snap-stop: always;
+                padding-bottom: calc(5rem + env(safe-area-inset-bottom));
             }
-            html[data-swipe-dir="right"]::view-transition-new(root) {
-                animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both swipe-in-left;
+
+            /* Inactive panels stay clamped to viewport height so they never inflate page height */
+            .mobile-pager-panel[data-active-panel="false"] {
+                max-height: calc(100dvh - 64px - var(--mobile-tabs-height, 49px));
+                overflow: hidden;
             }
         }
     </style>
     <link rel="icon" type="image/png" href="/static/stockspace_logo_transparent.png?v=6">
 </head>
-<body class="bg-base-200 text-base-content min-h-screen pb-20 md:pb-0 relative">
-    <!-- Navbar -->
-    <header class="site-navbar bg-base-100 shadow-sm sticky top-0 z-50 h-16 flex items-center">
-        <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-            <div class="flex items-center">
-                <a href="/" class="inline-flex items-center gap-2 text-xl py-1 -ml-0.5 hover:opacity-85 transition-opacity">
-                    <img src="/static/stockspace_logo_transparent.png?v=6" alt="Stockspace Logo" class="h-8 w-8 transform transition-transform hover:scale-105">
-                    <span class="font-extrabold tracking-tight text-base-content">stockspace</span>
-                    <span class="badge badge-sm badge-primary badge-outline font-bold">beta</span>
-                </a>
-                <div class="hidden md:flex ml-4">
-                    <ul class="menu menu-horizontal px-1 font-semibold items-center gap-1">
-                        <li>
-                            <div class="dropdown dropdown-hover dropdown-bottom p-0">
-                                <a href="/market" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/market' in request.url.path %}active{% endif %}">
-                                    <span>시장</span>
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </a>
-                                <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
-                                    <li>
-                                        <a href="/market" class="{% if request.url.path == '/market' %}active font-bold{% endif %}">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+<body class="bg-base-200 text-base-content min-h-screen relative">
+    <!-- Global Stock Detail Drawer (Shared across Desktop & All Mobile ViewPager Panels) -->
+    <div class="drawer drawer-end responsive-drawer app-shell-drawer"
+         x-data="stockDrawer()"
+         @open-stock-drawer.window="openDrawer($event.detail)"
+         @keydown.escape.window="isOpen = false">
+        <input id="stock-detail-drawer" type="checkbox" class="drawer-toggle" x-model="isOpen" />
+
+        <div class="drawer-content app-shell-content">
+            <!-- Navbar -->
+            <header class="site-navbar bg-base-100 shadow-sm sticky top-0 z-50 h-16 shrink-0 flex items-center">
+                <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+                    <div class="flex items-center">
+                        <a href="/" class="inline-flex items-center gap-2 text-xl py-1 -ml-0.5 hover:opacity-85 transition-opacity">
+                            <img src="/static/stockspace_logo_transparent.png?v=6" alt="Stockspace Logo" class="h-8 w-8 transform transition-transform hover:scale-105">
+                            <span class="font-extrabold tracking-tight text-base-content">stockspace</span>
+                            <span class="badge badge-sm badge-primary badge-outline font-bold">beta</span>
+                        </a>
+                        <div class="hidden md:flex ml-4">
+                            <ul class="menu menu-horizontal px-1 font-semibold items-center gap-1">
+                                <li>
+                                    <div class="dropdown dropdown-hover dropdown-bottom p-0">
+                                        <a href="/market" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/market' in request.url.path %}active{% endif %}">
+                                            <span>시장</span>
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                                             </svg>
-                                            시장 현황
                                         </a>
-                                    </li>
-                                    <li>
-                                        <a href="/market/ranking" class="{% if '/market/ranking' in request.url.path %}active font-bold{% endif %}">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+                                        <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
+                                            <li>
+                                                <a href="/market" class="{% if request.url.path == '/market' %}active font-bold{% endif %}">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                                                    </svg>
+                                                    시장 현황
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="/market/ranking" class="{% if '/market/ranking' in request.url.path %}active font-bold{% endif %}">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+                                                    </svg>
+                                                    랭킹
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </li>
+                                <li>
+                                    <div class="dropdown dropdown-hover dropdown-bottom p-0">
+                                        <a href="/stock/rs" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/stock' in request.url.path %}active{% endif %}">
+                                            <span>종목</span>
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                                             </svg>
-                                            랭킹
                                         </a>
-                                    </li>
-                                </ul>
-                            </div>
-                        </li>
-                        <li>
-                            <div class="dropdown dropdown-hover dropdown-bottom p-0">
-                                <a href="/stock/rs" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/stock' in request.url.path %}active{% endif %}">
-                                    <span>종목</span>
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </a>
-                                <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
-                                    <li>
-                                        <a href="/stock/rs" class="{% if '/stock/rs' in request.url.path %}active font-bold{% endif %}">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                                            </svg>
-                                            RS
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a href="/stock/new-highs" class="{% if '/stock/new-highs' in request.url.path %}active font-bold{% endif %}">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 19l5.5-10L13 15l3-4.5L21 19H3z" />
-                                            </svg>
-                                            신고가
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a href="/stock/screener" class="{% if '/stock/screener' in request.url.path %}active font-bold{% endif %}">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                                            </svg>
-                                            스크리너
-                                        </a>
-                                    </li>
-                                </ul>
-                            </div>
-                        </li>
-                    </ul>
+                                        <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
+                                            <li>
+                                                <a href="/stock/rs" class="{% if '/stock/rs' in request.url.path %}active font-bold{% endif %}">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                                                    </svg>
+                                                    RS
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="/stock/new-highs" class="{% if '/stock/new-highs' in request.url.path %}active font-bold{% endif %}">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 19l5.5-10L13 15l3-4.5L21 19H3z" />
+                                                    </svg>
+                                                    신고가
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="/stock/screener" class="{% if '/stock/screener' in request.url.path %}active font-bold{% endif %}">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                                                    </svg>
+                                                    스크리너
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="flex items-center">
+                        <details class="dropdown dropdown-end"
+                                 x-ref="themeDropdown"
+                                 @click.outside="$refs.themeDropdown.open = false"
+                                 @keydown.escape.window="$refs.themeDropdown.open = false"
+                                 x-data="{
+                                     theme: localStorage.theme || 'system',
+                                     setTheme(val) {
+                                         this.theme = val;
+                                         if (val === 'system') {
+                                             localStorage.removeItem('theme');
+                                             if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                                                 document.documentElement.setAttribute('data-theme', 'dark');
+                                             } else {
+                                                 document.documentElement.setAttribute('data-theme', 'light');
+                                             }
+                                         } else {
+                                             localStorage.theme = val;
+                                             document.documentElement.setAttribute('data-theme', val);
+                                         }
+                                         this.$refs.themeDropdown.open = false;
+                                     }
+                                 }">
+                            <summary aria-label="테마 설정" class="btn btn-ghost btn-circle -mr-2 list-none">
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                </svg>
+                            </summary>
+                            <ul class="dropdown-content menu z-[60] mt-2 p-2 shadow-lg bg-base-100 border border-base-300 rounded-box w-36">
+                                <li><button type="button" @click="setTheme('light')" :class="{ 'menu-active': theme === 'light' }">Light</button></li>
+                                <li><button type="button" @click="setTheme('dark')" :class="{ 'menu-active': theme === 'dark' }">Dark</button></li>
+                                <li><button type="button" @click="setTheme('system')" :class="{ 'menu-active': theme === 'system' }">System</button></li>
+                            </ul>
+                        </details>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Mobile Domain-Scoped Sub-Navigation Bar (Synced with 5-Panel Horizontal ViewPager) -->
+            {% set active_domain = 'stock' if active_tab in ['rs', 'new_highs', 'screener'] else 'market' %}
+            <div id="mobile-tabs-bar"
+                 class="md:hidden sticky top-16 z-40 bg-base-200 px-4 border-b border-base-300">
+                <div class="flex items-stretch justify-between gap-2">
+                    <nav id="mobile-tabs-nav"
+                         aria-label="{{ '시장 소메뉴' if active_domain == 'market' else '종목 소메뉴' }}"
+                         class="relative flex-1 min-w-0 flex overflow-x-auto scrollbar-hide -mb-px">
+                        <div class="relative inline-flex items-stretch gap-6 whitespace-nowrap pr-1">
+                            {% for tab in mobile_tabs %}
+                            <a href="{{ tab.href }}{{ '?date=' + date if date else '' }}"
+                               data-pager-tab="{{ tab.key }}"
+                               data-pager-index="{{ loop.index0 }}"
+                               data-pager-href="{{ tab.href }}"
+                               data-pager-domain="{{ tab.domain }}"
+                               data-pager-title="{{ tab.title }}"
+                               class="mobile-pager-tab {% if tab.domain == active_domain %}inline-flex{% else %}hidden{% endif %} items-center py-2.5 text-lg tracking-tight transition-colors shrink-0 {% if tab.key == active_tab %}text-base-content font-bold{% else %}text-base-content/50 font-semibold{% endif %}">
+                                <span>{{ tab.label }}</span>
+                            </a>
+                            {% endfor %}
+                            <!-- Real-time Sliding Active Indicator -->
+                            <span id="mobile-tab-indicator"
+                                  aria-hidden="true"
+                                  class="pointer-events-none absolute bottom-0 left-0 h-[2.5px] rounded-full bg-primary will-change-transform"></span>
+                        </div>
+                    </nav>
+
+                    <div class="shrink-0 flex items-center py-1.5 w-[112px]">
+                        <input type="date"
+                               id="mobile-date-input"
+                               name="date"
+                               value="{{ date or '' }}"
+                               aria-label="기준일 선택"
+                               class="input input-sm bg-base-100 border-base-300 w-full shadow-xs text-xs tracking-tighter px-2 cursor-pointer relative">
+                    </div>
                 </div>
             </div>
-            <div class="flex items-center">
-                <details class="dropdown dropdown-end"
-                         x-ref="themeDropdown"
-                         @click.outside="$refs.themeDropdown.open = false"
-                         @keydown.escape.window="$refs.themeDropdown.open = false"
-                         x-data="{
-                             theme: localStorage.theme || 'system',
-                             setTheme(val) {
-                                 this.theme = val;
-                                 if (val === 'system') {
-                                     localStorage.removeItem('theme');
-                                     if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                                         document.documentElement.setAttribute('data-theme', 'dark');
-                                     } else {
-                                         document.documentElement.setAttribute('data-theme', 'light');
-                                     }
-                                 } else {
-                                     localStorage.theme = val;
-                                     document.documentElement.setAttribute('data-theme', val);
-                                 }
-                                 this.$refs.themeDropdown.open = false;
-                             }
-                         }">
-                    <summary aria-label="테마 설정" class="btn btn-ghost btn-circle -mr-2 list-none">
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                        </svg>
-                    </summary>
-                    <ul class="dropdown-content menu z-[60] mt-2 p-2 shadow-lg bg-base-100 border border-base-300 rounded-box w-36">
-                        <li><button type="button" @click="setTheme('light')" :class="{ 'menu-active': theme === 'light' }">Light</button></li>
-                        <li><button type="button" @click="setTheme('dark')" :class="{ 'menu-active': theme === 'dark' }">Dark</button></li>
-                        <li><button type="button" @click="setTheme('system')" :class="{ 'menu-active': theme === 'system' }">System</button></li>
-                    </ul>
-                </details>
+
+            <!-- Horizontal ViewPager Track (Flex Scroll-Snap on Mobile, Normal Block on Desktop) -->
+            <div id="mobile-pager-track"
+                 class="scrollbar-hide"
+                 data-initial-tab="{{ active_tab }}"
+                 data-initial-date="{{ date or '' }}">
+                {% for tab in mobile_tabs %}
+                <section class="mobile-pager-panel"
+                         data-panel-key="{{ tab.key }}"
+                         data-panel-index="{{ loop.index0 }}"
+                         data-panel-href="{{ tab.href }}"
+                         data-panel-domain="{{ tab.domain }}"
+                         data-panel-title="{{ tab.title }}"
+                         data-shell-url="/partials/shells/{{ tab.key }}"
+                         data-ssr-active="{{ 'true' if tab.key == active_tab else 'false' }}"
+                         data-active-panel="{{ 'true' if tab.key == active_tab else 'false' }}"
+                         data-loaded="{{ 'true' if tab.key == active_tab else 'false' }}"
+                         data-loaded-date="{{ date or '' }}">
+                    {% if tab.key == active_tab %}
+                        {% block content %}{% endblock %}
+                    {% else %}
+                        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-6">
+                            <div class="mobile-panel-body min-h-[360px]" data-shell-target="{{ tab.key }}">
+                                <!-- Lightweight Skeleton Placeholder before HTMX Preload completes -->
+                                <div class="space-y-3 py-2 animate-pulse">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-sm font-bold text-base-content/50">{{ tab.label }}</span>
+                                        <span class="loading loading-spinner loading-sm text-primary"></span>
+                                    </div>
+                                    <div class="h-24 rounded-2xl bg-base-100/80 border border-base-300/60"></div>
+                                    <div class="h-44 rounded-2xl bg-base-100/80 border border-base-300/60"></div>
+                                    <div class="h-32 rounded-2xl bg-base-100/80 border border-base-300/60"></div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </section>
+                {% endfor %}
+            </div>
+
+            <!-- Mobile Bottom Navigation Bar -->
+            <div class="dock mobile-dock md:hidden z-50 bg-base-100/80 backdrop-blur-xl border-t border-base-200" style="padding-bottom: env(safe-area-inset-bottom);">
+                <a href="/market"
+                   data-dock-domain="market"
+                   class="{% if '/market' in request.url.path %}dock-active text-primary{% endif %}">
+                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                    </svg>
+                    <span class="dock-label text-[10px]">시장</span>
+                </a>
+                <a href="/stock/rs"
+                   data-dock-domain="stock"
+                   class="{% if '/stock' in request.url.path %}dock-active text-primary{% endif %}">
+                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                    <span class="dock-label text-[10px]">종목</span>
+                </a>
             </div>
         </div>
-    </header>
 
-{% block content %}{% endblock %}
-
-    <!-- Mobile Bottom Navigation Bar -->
-    <div class="dock mobile-dock md:hidden z-50 bg-base-100/80 backdrop-blur-xl border-t border-base-200" style="padding-bottom: env(safe-area-inset-bottom);">
-        <a href="/market" class="{% if '/market' in request.url.path %}dock-active text-primary{% endif %}">
-            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-            </svg>
-            <span class="dock-label text-[10px]">시장</span>
-        </a>
-        <a href="/stock/rs" class="{% if '/stock' in request.url.path %}dock-active text-primary{% endif %}">
-            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-            </svg>
-            <span class="dock-label text-[10px]">종목</span>
-        </a>
+        {% include 'partials/stock/stock_drawer.html' %}
     </div>
-
-    <!-- Mobile Horizontal Swipe Navigation (/market <-> /stock/rs) -->
-    <script>
-        (() => {
-            const MOBILE_MAX_WIDTH = 768;
-            const EDGE_GUARD_PX = 24;
-            const MIN_SWIPE_X = 70;
-            const MAX_SWIPE_MS = 600;
-            const DIRECTION_RATIO = 1.5;
-
-            const ROUTES = [
-                { match: (p) => p.startsWith('/market'), href: '/market' },
-                { match: (p) => p.startsWith('/stock'), href: '/stock/rs' }
-            ];
-
-            // Clear swipe direction attribute after incoming transition completes
-            if (document.documentElement.dataset.swipeDir) {
-                const clearSwipeDir = () => {
-                    delete document.documentElement.dataset.swipeDir;
-                };
-                if ('onpagereveal' in window) {
-                    window.addEventListener('pagereveal', (event) => {
-                        if (event.viewTransition) {
-                            event.viewTransition.finished.finally(clearSwipeDir);
-                        } else {
-                            clearSwipeDir();
-                        }
-                    }, { once: true });
-                } else {
-                    setTimeout(clearSwipeDir, 400);
-                }
-            }
-
-            let startX = 0;
-            let startY = 0;
-            let startTime = 0;
-            let tracking = false;
-
-            function getCurrentRouteIndex() {
-                const path = window.location.pathname;
-                return ROUTES.findIndex((r) => r.match(path));
-            }
-
-            function shouldIgnoreTarget(target) {
-                if (!(target instanceof Element)) return true;
-                if (target.closest('input, textarea, select, [contenteditable], .drawer-side, .dropdown-content')) {
-                    return true;
-                }
-                let el = target;
-                while (el && el !== document.body) {
-                    const style = window.getComputedStyle(el);
-                    if (
-                        (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
-                        el.scrollWidth > el.clientWidth + 1
-                    ) {
-                        return true;
-                    }
-                    el = el.parentElement;
-                }
-                return false;
-            }
-
-            document.addEventListener('touchstart', (e) => {
-                tracking = false;
-                if (window.innerWidth >= MOBILE_MAX_WIDTH) return;
-                if (e.touches.length !== 1) return;
-                if (getCurrentRouteIndex() === -1) return;
-
-                const drawerToggle = document.getElementById('stock-detail-drawer');
-                if (drawerToggle && drawerToggle.checked) return;
-
-                const touch = e.touches[0];
-                if (touch.clientX < EDGE_GUARD_PX || touch.clientX > window.innerWidth - EDGE_GUARD_PX) {
-                    return;
-                }
-                if (shouldIgnoreTarget(e.target)) return;
-
-                startX = touch.clientX;
-                startY = touch.clientY;
-                startTime = Date.now();
-                tracking = true;
-            }, { passive: true });
-
-            document.addEventListener('touchcancel', () => {
-                tracking = false;
-            }, { passive: true });
-
-            document.addEventListener('touchend', (e) => {
-                if (!tracking) return;
-                tracking = false;
-
-                if (e.changedTouches.length !== 1) return;
-                const touch = e.changedTouches[0];
-                const dx = touch.clientX - startX;
-                const dy = touch.clientY - startY;
-                const dt = Date.now() - startTime;
-
-                if (dt > MAX_SWIPE_MS) return;
-                if (Math.abs(dx) < MIN_SWIPE_X) return;
-                if (Math.abs(dx) <= Math.abs(dy) * DIRECTION_RATIO) return;
-
-                const currentIdx = getCurrentRouteIndex();
-                if (currentIdx === -1) return;
-
-                let targetIdx = -1;
-                let dir = '';
-                if (dx < 0 && currentIdx < ROUTES.length - 1) {
-                    targetIdx = currentIdx + 1;
-                    dir = 'left';
-                } else if (dx > 0 && currentIdx > 0) {
-                    targetIdx = currentIdx - 1;
-                    dir = 'right';
-                }
-
-                if (targetIdx !== -1) {
-                    try {
-                        sessionStorage.setItem('swipeNavDir', dir);
-                    } catch (_) {}
-                    document.documentElement.dataset.swipeDir = dir;
-                    window.location.href = ROUTES[targetIdx].href;
-                }
-            }, { passive: true });
-        })();
-    </script>
 </body>
 </html>
