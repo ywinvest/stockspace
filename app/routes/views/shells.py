@@ -17,6 +17,7 @@ from app.crud.stock.screener import (
     RS_OPTIONS,
     SCREENER_MARKETS,
     SCREENER_PRESETS,
+    VOL_RATIO_OPTIONS,
     normalize_screener_params,
 )
 from app.deps import templates
@@ -88,6 +89,7 @@ def get_page_shell(
                 "ma_rising_options": MA_RISING_OPTIONS,
                 "new_high_options": NEW_HIGH_OPTIONS,
                 "from_52w_low_options": FROM_52W_LOW_OPTIONS,
+                "vol_ratio_options": VOL_RATIO_OPTIONS,
                 "marcap_options": MARCAP_OPTIONS,
                 "amount_options": AMOUNT_OPTIONS,
             },

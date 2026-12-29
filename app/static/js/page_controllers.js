@@ -528,6 +528,7 @@
                 ma_rising: initialFilters.ma_rising || '',
                 new_high: initialFilters.new_high || '',
                 from_52w_low: initialFilters.from_52w_low || '',
+                vol_ratio: initialFilters.vol_ratio || '',
                 marcap: initialFilters.marcap || '',
                 min_amount: initialFilters.min_amount || '',
                 preset: initialFilters.preset || '',
@@ -564,6 +565,7 @@
                 if (this.f.ma_rising) count++;
                 if (this.f.new_high) count++;
                 if (this.f.from_52w_low) count++;
+                if (this.f.vol_ratio) count++;
                 if (this.f.marcap) count++;
                 if (this.f.min_amount) count++;
                 return count;
@@ -613,6 +615,7 @@
                     this.f.ma_rising = '';
                     this.f.new_high = '';
                     this.f.from_52w_low = '';
+                    this.f.vol_ratio = '';
                     this.f.marcap = 'over2000';
                     this.f.min_amount = '';
                     this.fetchResults();
@@ -626,6 +629,7 @@
                 this.f.ma_rising = pf.ma_rising || '';
                 this.f.new_high = pf.new_high || '';
                 this.f.from_52w_low = pf.from_52w_low || '';
+                this.f.vol_ratio = pf.vol_ratio || '';
                 this.f.marcap = pf.marcap || '';
                 this.f.min_amount = pf.min_amount || '';
                 this.fetchResults();
@@ -640,6 +644,7 @@
                 this.f.ma_rising = '';
                 this.f.new_high = '';
                 this.f.from_52w_low = '';
+                this.f.vol_ratio = '';
                 this.f.marcap = '';
                 this.f.min_amount = '';
                 this.f.preset = '';
@@ -657,6 +662,7 @@
                 if (this.f.ma_rising) params.set('ma_rising', this.f.ma_rising);
                 if (this.f.new_high) params.set('new_high', this.f.new_high);
                 if (this.f.from_52w_low) params.set('from_52w_low', this.f.from_52w_low);
+                if (this.f.vol_ratio) params.set('vol_ratio', this.f.vol_ratio);
                 if (this.f.min_amount) params.set('min_amount', this.f.min_amount);
                 if (this.f.preset) params.set('preset', this.f.preset);
 
