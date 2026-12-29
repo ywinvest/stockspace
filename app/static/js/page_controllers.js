@@ -533,6 +533,8 @@
                 preset: initialFilters.preset || '',
             },
             presetsMap: Object.fromEntries((presets || []).map((p) => [p.key, p.filters || {}])),
+            presetDetailsMap: Object.fromEntries((presets || []).map((p) => [p.key, p])),
+            helpPreset: null,
             marketCounts: { ALL: null, KOSPI: null, KOSDAQ: null },
             mobileFiltersOpen: false,
             _searchTimer: null,
@@ -565,6 +567,25 @@
                 if (this.f.marcap) count++;
                 if (this.f.min_amount) count++;
                 return count;
+            },
+
+            openPresetHelp(key) {
+                const target = this.presetDetailsMap[key];
+                if (!target) return;
+                this.helpPreset = target;
+            },
+
+            closePresetHelp() {
+                this.helpPreset = null;
+            },
+
+            applyHelpPreset() {
+                if (!this.helpPreset) return;
+                const key = this.helpPreset.key;
+                this.closePresetHelp();
+                if (this.f.preset !== key) {
+                    this.applyPreset(key);
+                }
             },
 
             onSearchInput() {
