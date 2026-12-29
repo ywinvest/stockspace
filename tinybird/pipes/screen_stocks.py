@@ -15,6 +15,7 @@ screen_stocks = define_endpoint(
             "ma_trend": p.string().optional("").describe("MA trend filter: stage2, aligned_20_60_120, above_ma20, above_ma60, above_ma240"),
             "new_high": p.string().optional("").describe("New high / 52w high proximity filter: 52w, ath, within_10, within_25"),
             "from_52w_low": p.string().optional("").describe("Distance above 52w low filter: above_30, above_50, above_100"),
+            "vol_ratio": p.string().optional("").describe("Volume ratio vs 60-day average volume: surge_40 (1.4x+), surge_50 (1.5x+), surge_100 (2.0x+), dry_up (<=0.5x)"),
             "marcap_bucket": p.string().optional("").describe("Market cap bucket: over2000, over10000, under2000, 2000to10000"),
             "min_amount_eok": p.int64().optional(0).describe("Minimum trading value in 100M KRW (억)"),
             "limit": p.int32().optional(1000).describe("Maximum number of stocks to return"),
@@ -71,6 +72,7 @@ screen_stocks = define_endpoint(
                             code,
                             low AS adj_low,
                             close AS adj_close,
+                            volume AS adj_volume,
                             rs,
                             rs_1m,
                             rs_3m,
@@ -83,7 +85,9 @@ screen_stocks = define_endpoint(
                             prev_high_52w,
                             prev_high_all_time,
                             prev_low_52w,
-                            prev_low_all_time
+                            prev_low_all_time,
+                            volume_ma20,
+                            volume_ma60
                         FROM krx_daily_adjusted_stocks
                         WHERE date = {{Date(target_date)}}
                     """,
@@ -156,7 +160,9 @@ screen_stocks = define_endpoint(
                             i.prev_high_52w AS prev_high_52w,
                             i.prev_high_all_time AS prev_high_all_time,
                             i.prev_low_52w AS prev_low_52w,
-                            i.prev_low_all_time AS prev_low_all_time
+                            i.prev_low_all_time AS prev_low_all_time,
+                            i.volume_ma20 AS volume_ma20,
+                            i.volume_ma60 AS volume_ma60
                         FROM filtered_stocks s
                         ANY LEFT JOIN filtered_adjusted i
                           ON s.code = i.code
@@ -210,6 +216,15 @@ screen_stocks = define_endpoint(
                         {% elif from_52w_low == 'above_100' %}
                           AND (i.prev_low_52w > 0 AND i.adj_close >= least(i.prev_low_52w, if(i.adj_low > 0, i.adj_low, i.prev_low_52w)) * 2.00)
                         {% end %}
+                        {% if vol_ratio == 'surge_40' %}
+                          AND (i.volume_ma60 > 0 AND i.adj_volume >= i.volume_ma60 * 1.4)
+                        {% elif vol_ratio == 'surge_50' %}
+                          AND (i.volume_ma60 > 0 AND i.adj_volume >= i.volume_ma60 * 1.5)
+                        {% elif vol_ratio == 'surge_100' %}
+                          AND (i.volume_ma60 > 0 AND i.adj_volume >= i.volume_ma60 * 2.0)
+                        {% elif vol_ratio == 'dry_up' %}
+                          AND (i.volume_ma60 > 0 AND i.adj_volume > 0 AND i.adj_volume <= i.volume_ma60 * 0.5)
+                        {% end %}
                         ORDER BY
                             i.rs DESC,
                             i.rs_1m DESC,
@@ -244,6 +259,8 @@ screen_stocks = define_endpoint(
             "prev_high_all_time": t.int32(),
             "prev_low_52w": t.int32(),
             "prev_low_all_time": t.int32(),
+            "volume_ma20": t.int64(),
+            "volume_ma60": t.int64(),
         },
         "tokens": [{"token": app_token, "scope": "READ"}],
     },

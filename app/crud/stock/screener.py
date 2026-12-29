@@ -51,11 +51,16 @@ SCREENER_PRESETS: list[dict[str, Any]] = [
     {
         "key": "oneil",
         "label": "오닐 주도주 돌파",
-        "desc": "RS 80+ · 52주 신고가 · 100억+",
-        "filters": {"min_rs": "80", "new_high": "52w", "min_amount": "100"},
+        "desc": "RS 80+ · 52주 신고가 · 거래량 1.5배+ · 100억+",
+        "filters": {
+            "min_rs": "80",
+            "new_high": "52w",
+            "vol_ratio": "surge_50",
+            "min_amount": "100",
+        },
         "help": {
             "badge": "CAN SLIM 돌파",
-            "summary": "윌리엄 오닐(William J. O'Neil)의 CAN SLIM 투자법 중 신고가(N)·주도주(L)·수급(S) 가격 돌파 원칙을 적용한 전략입니다.",
+            "summary": "윌리엄 오닐(William J. O'Neil)의 CAN SLIM 투자법 중 신고가(N)·주도주(L)·수급(S) 가격 돌파 원칙을 국내 시장에 맞춰 적용한 전략입니다.",
             "official_rules": [
                 "N (New Highs): 베이스 돌파와 함께 52주 신고가 경신",
                 "L (Leader): 시장 상위 주도주 (RS 80+ 선호)",
@@ -64,9 +69,10 @@ SCREENER_PRESETS: list[dict[str, Any]] = [
             "rules": [
                 "종가 기준 52주 신고가 돌파 (당일 종가 > 직전 52주 최고가)",
                 "상대강도(RS) 80 이상",
+                "당일 거래량 ≥ 60일 평균 거래량 1.5배 (+50% 이상 급증)",
                 "일 거래대금 100억 원 이상 (유동성·기관 수급 필터)",
             ],
-            "note": "원서의 돌파 당일 거래량 급증(50일 평균 대비 +40~50%) 조건은 추후 거래량 이동평균 지표 추가 시 확장 예정입니다.",
+            "note": "미국 원서의 50일 평균 거래량은 국내 KRX 표준 거래량 이평선 체계(60일 평균 거래량)로 매핑했습니다.",
             "sources": [
                 {
                     "label": "참고 도서: William J. O'Neil, 《How to Make Money in Stocks》 (4th Ed., McGraw-Hill)",
@@ -179,6 +185,14 @@ FROM_52W_LOW_OPTIONS: list[dict[str, str]] = [
     {"value": "above_100", "label": "52주 저점 +100% 이상"},
 ]
 
+VOL_RATIO_OPTIONS: list[dict[str, str]] = [
+    {"value": "", "label": "거래량 전체"},
+    {"value": "surge_40", "label": "60일 평균 1.4배+"},
+    {"value": "surge_50", "label": "60일 평균 1.5배+"},
+    {"value": "surge_100", "label": "60일 평균 2배+"},
+    {"value": "dry_up", "label": "거래량 건조 (0.5배↓)"},
+]
+
 MARCAP_OPTIONS: list[dict[str, str]] = [
     {"value": "", "label": "시가총액 전체"},
     {"value": "over2000", "label": "2천억 이상"},
@@ -200,6 +214,7 @@ VALID_MA_TRENDS = {o["value"] for o in MA_TREND_OPTIONS}
 VALID_MA_RISINGS = {o["value"] for o in MA_RISING_OPTIONS}
 VALID_NEW_HIGHS = {o["value"] for o in NEW_HIGH_OPTIONS}
 VALID_FROM_52W_LOWS = {o["value"] for o in FROM_52W_LOW_OPTIONS}
+VALID_VOL_RATIOS = {o["value"] for o in VOL_RATIO_OPTIONS}
 VALID_MARCAPS = {o["value"] for o in MARCAP_OPTIONS}
 VALID_AMOUNTS = {o["value"] for o in AMOUNT_OPTIONS}
 
@@ -213,6 +228,7 @@ def normalize_screener_params(
     ma_rising: str | None = None,
     new_high: str | None = None,
     from_52w_low: str | None = None,
+    vol_ratio: str | None = None,
     marcap: str | None = None,
     min_amount: str | None = None,
     preset: str | None = None,
@@ -226,7 +242,7 @@ def normalize_screener_params(
 
     has_any_explicit_filter = any(
         val is not None
-        for val in (q, min_rs, rs_accel, ma_trend, ma_rising, new_high, from_52w_low, marcap, min_amount)
+        for val in (q, min_rs, rs_accel, ma_trend, ma_rising, new_high, from_52w_low, vol_ratio, marcap, min_amount)
     )
 
     if preset_key and not has_any_explicit_filter:
@@ -237,6 +253,7 @@ def normalize_screener_params(
         raw_ma_rising = preset_filters.get("ma_rising", "")
         raw_new_high = preset_filters.get("new_high", "")
         raw_from_52w_low = preset_filters.get("from_52w_low", "")
+        raw_vol_ratio = preset_filters.get("vol_ratio", "")
         raw_min_amount = preset_filters.get("min_amount", "")
     else:
         raw_marcap = "over2000" if (marcap is None and not has_any_explicit_filter) else (marcap or "")
@@ -246,6 +263,7 @@ def normalize_screener_params(
         raw_ma_rising = ma_rising or ""
         raw_new_high = new_high or ""
         raw_from_52w_low = from_52w_low or ""
+        raw_vol_ratio = vol_ratio or ""
         raw_min_amount = min_amount or ""
 
     norm_market = (market or "ALL").strip().upper()
@@ -274,6 +292,10 @@ def normalize_screener_params(
     if norm_from_52w_low not in VALID_FROM_52W_LOWS:
         norm_from_52w_low = ""
 
+    norm_vol_ratio = raw_vol_ratio.strip().lower()
+    if norm_vol_ratio not in VALID_VOL_RATIOS:
+        norm_vol_ratio = ""
+
     norm_marcap = raw_marcap.strip()
     if norm_marcap not in VALID_MARCAPS:
         norm_marcap = ""
@@ -293,6 +315,7 @@ def normalize_screener_params(
         "ma_rising": norm_ma_rising,
         "new_high": norm_new_high,
         "from_52w_low": norm_from_52w_low,
+        "vol_ratio": norm_vol_ratio,
         "marcap": norm_marcap,
         "min_amount": norm_min_amount,
         "preset": preset_key,
@@ -388,6 +411,8 @@ def get_screener_data(
             query_params["new_high"] = norm["new_high"]
         if norm["from_52w_low"]:
             query_params["from_52w_low"] = norm["from_52w_low"]
+        if norm["vol_ratio"]:
+            query_params["vol_ratio"] = norm["vol_ratio"]
         if norm["marcap"]:
             query_params["marcap_bucket"] = norm["marcap"]
         if norm["min_amount"]:

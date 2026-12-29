@@ -12,6 +12,7 @@
         <input type="hidden" name="ma_rising" :value="f.ma_rising">
         <input type="hidden" name="new_high" :value="f.new_high">
         <input type="hidden" name="from_52w_low" :value="f.from_52w_low">
+        <input type="hidden" name="vol_ratio" :value="f.vol_ratio">
         <input type="hidden" name="marcap" :value="f.marcap">
         <input type="hidden" name="min_amount" :value="f.min_amount">
         <input type="hidden" name="preset" :value="f.preset">
@@ -163,6 +164,17 @@
                         {% endfor %}
                     </select>
 
+                    <!-- Volume vs 60-day Avg -->
+                    <select x-model="f.vol_ratio"
+                            @change="onManualFilterChange()"
+                            aria-label="거래량 (60일 평균 대비)"
+                            class="select select-xs sm:select-sm bg-base-200 border-base-300 font-medium md:w-auto"
+                            :class="f.vol_ratio ? 'border-primary text-primary font-bold' : ''">
+                        {% for opt in vol_ratio_options %}
+                        <option value="{{ opt.value }}">{{ opt.label }}</option>
+                        {% endfor %}
+                    </select>
+
                     <!-- RS Accelerating Toggle -->
                     <button type="button"
                             @click="f.rs_accel = f.rs_accel === '1' ? '' : '1'; onManualFilterChange()"
@@ -218,7 +230,7 @@
 
         <div id="screener-results-container"
              class="w-full"
-             hx-get="/partials/stocks/screener?market={{ filters.market }}&marcap={{ filters.marcap }}&min_rs={{ filters.min_rs }}&rs_accel={{ filters.rs_accel }}&ma_trend={{ filters.ma_trend }}&ma_rising={{ filters.ma_rising }}&new_high={{ filters.new_high }}&from_52w_low={{ filters.from_52w_low }}&min_amount={{ filters.min_amount }}&preset={{ filters.preset }}{{ '&q=' + (filters.q|urlencode) if filters.q else '' }}{{ '&date=' + date if date else '' }}"
+             hx-get="/partials/stocks/screener?market={{ filters.market }}&marcap={{ filters.marcap }}&min_rs={{ filters.min_rs }}&rs_accel={{ filters.rs_accel }}&ma_trend={{ filters.ma_trend }}&ma_rising={{ filters.ma_rising }}&new_high={{ filters.new_high }}&from_52w_low={{ filters.from_52w_low }}&vol_ratio={{ filters.vol_ratio }}&min_amount={{ filters.min_amount }}&preset={{ filters.preset }}{{ '&q=' + (filters.q|urlencode) if filters.q else '' }}{{ '&date=' + date if date else '' }}"
              hx-trigger="load"
              hx-indicator="#screener-loading">
         </div>
