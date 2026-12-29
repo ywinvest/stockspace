@@ -26,6 +26,7 @@
                         <input type="hidden" name="min_rs" :value="f.min_rs">
                         <input type="hidden" name="rs_accel" :value="f.rs_accel">
                         <input type="hidden" name="ma_trend" :value="f.ma_trend">
+                        <input type="hidden" name="ma_rising" :value="f.ma_rising">
                         <input type="hidden" name="new_high" :value="f.new_high">
                         <input type="hidden" name="marcap" :value="f.marcap">
                         <input type="hidden" name="min_amount" :value="f.min_amount">
@@ -105,6 +106,17 @@
                                             class="select select-xs sm:select-sm bg-base-200 border-base-300 font-medium md:w-auto"
                                             :class="f.ma_trend ? 'border-primary text-primary font-bold' : ''">
                                         {% for opt in ma_trend_options %}
+                                        <option value="{{ opt.value }}">{{ opt.label }}</option>
+                                        {% endfor %}
+                                    </select>
+
+                                    <!-- MA Rising Slope -->
+                                    <select x-model="f.ma_rising"
+                                            @change="onManualFilterChange()"
+                                            aria-label="이평선 상승"
+                                            class="select select-xs sm:select-sm bg-base-200 border-base-300 font-medium md:w-auto"
+                                            :class="f.ma_rising ? 'border-primary text-primary font-bold' : ''">
+                                        {% for opt in ma_rising_options %}
                                         <option value="{{ opt.value }}">{{ opt.label }}</option>
                                         {% endfor %}
                                     </select>
@@ -197,7 +209,7 @@
 
                         <div id="screener-results-container"
                              class="w-full"
-                             hx-get="/partials/stocks/screener?market={{ filters.market }}&marcap={{ filters.marcap }}&min_rs={{ filters.min_rs }}&rs_accel={{ filters.rs_accel }}&ma_trend={{ filters.ma_trend }}&new_high={{ filters.new_high }}&min_amount={{ filters.min_amount }}&preset={{ filters.preset }}{{ '&q=' + (filters.q|urlencode) if filters.q else '' }}{{ '&date=' + date if date else '' }}"
+                             hx-get="/partials/stocks/screener?market={{ filters.market }}&marcap={{ filters.marcap }}&min_rs={{ filters.min_rs }}&rs_accel={{ filters.rs_accel }}&ma_trend={{ filters.ma_trend }}&ma_rising={{ filters.ma_rising }}&new_high={{ filters.new_high }}&min_amount={{ filters.min_amount }}&preset={{ filters.preset }}{{ '&q=' + (filters.q|urlencode) if filters.q else '' }}{{ '&date=' + date if date else '' }}"
                              hx-trigger="load"
                              hx-indicator="#screener-loading">
                         </div>
@@ -220,6 +232,7 @@
                     min_rs: initialFilters.min_rs || '',
                     rs_accel: initialFilters.rs_accel || '',
                     ma_trend: initialFilters.ma_trend || '',
+                    ma_rising: initialFilters.ma_rising || '',
                     new_high: initialFilters.new_high || '',
                     marcap: initialFilters.marcap || '',
                     min_amount: initialFilters.min_amount || '',
@@ -252,6 +265,7 @@
                     if (this.f.min_rs) count++;
                     if (this.f.rs_accel === '1') count++;
                     if (this.f.ma_trend) count++;
+                    if (this.f.ma_rising) count++;
                     if (this.f.new_high) count++;
                     if (this.f.marcap) count++;
                     if (this.f.min_amount) count++;
@@ -281,6 +295,7 @@
                         this.f.min_rs = '';
                         this.f.rs_accel = '';
                         this.f.ma_trend = '';
+                        this.f.ma_rising = '';
                         this.f.new_high = '';
                         this.f.marcap = 'over2000';
                         this.f.min_amount = '';
@@ -292,6 +307,7 @@
                     this.f.min_rs = pf.min_rs || '';
                     this.f.rs_accel = pf.rs_accel || '';
                     this.f.ma_trend = pf.ma_trend || '';
+                    this.f.ma_rising = pf.ma_rising || '';
                     this.f.new_high = pf.new_high || '';
                     this.f.marcap = pf.marcap || '';
                     this.f.min_amount = pf.min_amount || '';
@@ -304,6 +320,7 @@
                     this.f.min_rs = '';
                     this.f.rs_accel = '';
                     this.f.ma_trend = '';
+                    this.f.ma_rising = '';
                     this.f.new_high = '';
                     this.f.marcap = '';
                     this.f.min_amount = '';
@@ -319,6 +336,7 @@
                     if (this.f.min_rs) params.set('min_rs', this.f.min_rs);
                     if (this.f.rs_accel === '1') params.set('rs_accel', '1');
                     if (this.f.ma_trend) params.set('ma_trend', this.f.ma_trend);
+                    if (this.f.ma_rising) params.set('ma_rising', this.f.ma_rising);
                     if (this.f.new_high) params.set('new_high', this.f.new_high);
                     if (this.f.min_amount) params.set('min_amount', this.f.min_amount);
                     if (this.f.preset) params.set('preset', this.f.preset);
