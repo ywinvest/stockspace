@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends
 from fastapi.templating import Jinja2Templates
 
-from app.core.config import TEMPLATES_DIR
+from app.core.config import TEMPLATES_DIR, VERCEL_ANALYTICS_ENABLED
 
 if TYPE_CHECKING:
     from sqlmodel import Session
@@ -19,6 +19,7 @@ MENU_BADGES: dict[str, str] = {
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.globals["menu_badges"] = MENU_BADGES
+templates.env.globals["vercel_analytics_enabled"] = VERCEL_ANALYTICS_ENABLED
 
 
 def __getattr__(name: str):

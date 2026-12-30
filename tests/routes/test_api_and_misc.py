@@ -71,3 +71,17 @@ def test_unknown_shell_tab_returns_404(client):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Unknown shell tab"
+
+
+@pytest.mark.parametrize("enabled", [False, True], ids=["non-prod", "production"])
+def test_vercel_analytics_script_only_rendered_in_production(client, monkeypatch, enabled):
+    from app.deps import templates
+
+    monkeypatch.setitem(templates.env.globals, "vercel_analytics_enabled", enabled)
+
+    response = client.get("/sector")
+
+    assert response.status_code == 200
+    assert ("/_vercel/insights/script.js" in response.text) is enabled
+    assert ("window.va" in response.text) is enabled
+
