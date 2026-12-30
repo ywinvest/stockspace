@@ -198,80 +198,127 @@
                             <span class="font-extrabold tracking-tight text-base-content">stockspace</span>
                             <span class="badge badge-sm badge-primary badge-outline font-bold">beta</span>
                         </a>
-                        <div class="hidden md:flex ml-4">
-                            <ul class="menu menu-horizontal px-1 font-semibold items-center gap-1">
-                                <li>
-                                    <div class="dropdown dropdown-hover dropdown-bottom p-0">
-                                        <a href="/market" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/market' in request.url.path %}active{% endif %}">
-                                            <span>시장</span>
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                            </svg>
-                                        </a>
-                                        <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
-                                            <li>
-                                                <a href="/market" class="{% if request.url.path == '/market' %}active font-bold{% endif %}">
-                                                    {{ icon('market_status', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
-                                                    <span>시장 현황</span>
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a href="/market/ranking" class="{% if '/market/ranking' in request.url.path %}active font-bold{% endif %}">
-                                                    {{ icon('ranking', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
-                                                    <span>랭킹</span>
-                                                    {{ menu_badge('ranking', 'dropdown') }}
-                                                </a>
-                                            </li>
-                                        </ul>
-                                    </div>
-                                </li>
-                                <li>
-                                    <div class="dropdown dropdown-hover dropdown-bottom p-0">
-                                        <a href="/stock/rs" tabindex="0" class="flex items-center gap-1 px-3 py-2 rounded-lg {% if '/stock' in request.url.path %}active{% endif %}">
-                                            <span>종목</span>
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                            </svg>
-                                        </a>
-                                        <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-[60] w-44 p-1.5 shadow-lg border border-base-200 mt-1">
-                                            <li>
-                                                <a href="/stock/rs" class="{% if '/stock/rs' in request.url.path %}active font-bold{% endif %}">
-                                                    {{ icon('rs', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
-                                                    <span>RS</span>
-                                                    {{ menu_badge('rs', 'dropdown') }}
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a href="/stock/new-highs" class="{% if '/stock/new-highs' in request.url.path %}active font-bold{% endif %}">
-                                                    {{ icon('new_highs', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
-                                                    <span>신고가</span>
-                                                    {{ menu_badge('new_highs', 'dropdown') }}
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a href="/stock/screener" class="{% if '/stock/screener' in request.url.path %}active font-bold{% endif %}">
-                                                    {{ icon('screener', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
-                                                    <span>스크리너</span>
-                                                    {{ menu_badge('screener', 'dropdown') }}
-                                                </a>
-                                            </li>
-                                        </ul>
-                                    </div>
-                                </li>
-                                <li>
-                                    <a href="/sector" class="flex items-center gap-1.5 px-3 py-2 rounded-lg {% if '/sector' in request.url.path %}active{% else %}opacity-70 hover:opacity-100{% endif %}">
-                                        <span>섹터</span>
-                                        <span class="px-1.5 py-0.5 leading-none rounded-full text-[9px] font-bold tracking-tight bg-base-200 border border-base-300 text-base-content/65">Soon</span>
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="/strategy" class="flex items-center gap-1.5 px-3 py-2 rounded-lg {% if '/strategy' in request.url.path %}active{% else %}opacity-70 hover:opacity-100{% endif %}">
-                                        <span>전략</span>
-                                        <span class="px-1.5 py-0.5 leading-none rounded-full text-[9px] font-bold tracking-tight bg-base-200 border border-base-300 text-base-content/65">Soon</span>
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
+                        <nav aria-label="주 메뉴" class="hidden md:flex items-center gap-1 ml-4 text-sm font-semibold">
+                            <!-- 시장 Dropdown -->
+                            <div class="relative"
+                                 x-data="{ open: false, pinned: false }"
+                                 @mouseenter="open = true"
+                                 @mouseleave="if (!pinned) open = false"
+                                 @focusin="open = true"
+                                 @focusout="if (!$el.contains($event.relatedTarget)) { open = false; pinned = false; }"
+                                 @click.outside="open = false; pinned = false"
+                                 @keydown.escape.window="open = false; pinned = false">
+                                <button type="button"
+                                        @click="if (open && !pinned) { pinned = true; } else { pinned = !pinned; open = pinned; }"
+                                        :aria-expanded="open"
+                                        aria-haspopup="menu"
+                                        class="flex items-center gap-1 px-3 py-2 rounded-lg transition-colors cursor-pointer {% if '/market' in request.url.path %}bg-base-200 text-base-content font-bold{% else %}text-base-content/80 hover:bg-base-200/70 hover:text-base-content{% endif %}">
+                                    <span>시장</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="h-3.5 w-3.5 opacity-70 transition-transform duration-150"
+                                         :class="open ? 'rotate-180' : ''"
+                                         fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                                <div x-show="open"
+                                     x-cloak
+                                     x-transition:enter="transition ease-out duration-120"
+                                     x-transition:enter-start="opacity-0 -translate-y-1"
+                                     x-transition:enter-end="opacity-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-75"
+                                     x-transition:leave-start="opacity-100 translate-y-0"
+                                     x-transition:leave-end="opacity-0 -translate-y-1"
+                                     class="absolute left-0 top-full pt-1.5 z-[60]">
+                                    <ul role="menu" class="menu bg-base-100 rounded-box w-44 p-1.5 shadow-lg border border-base-200">
+                                        <li>
+                                            <a href="/market" role="menuitem" class="{% if request.url.path == '/market' %}active font-bold{% endif %}">
+                                                {{ icon('market_status', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
+                                                <span>시장 현황</span>
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a href="/market/ranking" role="menuitem" class="{% if '/market/ranking' in request.url.path %}active font-bold{% endif %}">
+                                                {{ icon('ranking', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
+                                                <span>랭킹</span>
+                                                {{ menu_badge('ranking', 'dropdown') }}
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <!-- 종목 Dropdown -->
+                            <div class="relative"
+                                 x-data="{ open: false, pinned: false }"
+                                 @mouseenter="open = true"
+                                 @mouseleave="if (!pinned) open = false"
+                                 @focusin="open = true"
+                                 @focusout="if (!$el.contains($event.relatedTarget)) { open = false; pinned = false; }"
+                                 @click.outside="open = false; pinned = false"
+                                 @keydown.escape.window="open = false; pinned = false">
+                                <button type="button"
+                                        @click="if (open && !pinned) { pinned = true; } else { pinned = !pinned; open = pinned; }"
+                                        :aria-expanded="open"
+                                        aria-haspopup="menu"
+                                        class="flex items-center gap-1 px-3 py-2 rounded-lg transition-colors cursor-pointer {% if '/stock' in request.url.path %}bg-base-200 text-base-content font-bold{% else %}text-base-content/80 hover:bg-base-200/70 hover:text-base-content{% endif %}">
+                                    <span>종목</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="h-3.5 w-3.5 opacity-70 transition-transform duration-150"
+                                         :class="open ? 'rotate-180' : ''"
+                                         fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                                <div x-show="open"
+                                     x-cloak
+                                     x-transition:enter="transition ease-out duration-120"
+                                     x-transition:enter-start="opacity-0 -translate-y-1"
+                                     x-transition:enter-end="opacity-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-75"
+                                     x-transition:leave-start="opacity-100 translate-y-0"
+                                     x-transition:leave-end="opacity-0 -translate-y-1"
+                                     class="absolute left-0 top-full pt-1.5 z-[60]">
+                                    <ul role="menu" class="menu bg-base-100 rounded-box w-44 p-1.5 shadow-lg border border-base-200">
+                                        <li>
+                                            <a href="/stock/rs" role="menuitem" class="{% if '/stock/rs' in request.url.path %}active font-bold{% endif %}">
+                                                {{ icon('rs', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
+                                                <span>RS</span>
+                                                {{ menu_badge('rs', 'dropdown') }}
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a href="/stock/new-highs" role="menuitem" class="{% if '/stock/new-highs' in request.url.path %}active font-bold{% endif %}">
+                                                {{ icon('new_highs', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
+                                                <span>신고가</span>
+                                                {{ menu_badge('new_highs', 'dropdown') }}
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a href="/stock/screener" role="menuitem" class="{% if '/stock/screener' in request.url.path %}active font-bold{% endif %}">
+                                                {{ icon('screener', 'h-4 w-4 opacity-80', fill_cls='nav-icon-fill') }}
+                                                <span>스크리너</span>
+                                                {{ menu_badge('screener', 'dropdown') }}
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <!-- 섹터 -->
+                            <a href="/sector"
+                               class="flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors {% if '/sector' in request.url.path %}bg-base-200 text-base-content font-bold{% else %}text-base-content/80 opacity-70 hover:opacity-100 hover:bg-base-200/70 hover:text-base-content{% endif %}">
+                                <span>섹터</span>
+                                <span class="px-1.5 py-0.5 leading-none rounded-full text-[9px] font-bold tracking-tight bg-base-200 border border-base-300 text-base-content/65">Soon</span>
+                            </a>
+
+                            <!-- 전략 -->
+                            <a href="/strategy"
+                               class="flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors {% if '/strategy' in request.url.path %}bg-base-200 text-base-content font-bold{% else %}text-base-content/80 opacity-70 hover:opacity-100 hover:bg-base-200/70 hover:text-base-content{% endif %}">
+                                <span>전략</span>
+                                <span class="px-1.5 py-0.5 leading-none rounded-full text-[9px] font-bold tracking-tight bg-base-200 border border-base-300 text-base-content/65">Soon</span>
+                            </a>
+                        </nav>
                     </div>
                     <div class="flex items-center">
                         <details class="dropdown dropdown-end"
