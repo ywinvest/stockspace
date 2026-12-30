@@ -167,9 +167,9 @@ python scripts/ingest_daily_krx_adjusted_stocks.py
   - Standard flow: Explore (`openspec-explore`, optional) → Propose (`openspec-propose`) → Apply (`openspec-apply-change`, checking off `tasks.md`) → Archive (`openspec-archive-change`, merging delta specs into `openspec/specs/`).
 
 ### Verification & Testing
-- Verify web UI changes by running the local server and inspecting both desktop and mobile viewports (or using Playwright via the `webapp-testing` skill).
-- Ensure both **Light** and **Dark** themes render with proper contrast (`data-theme="light"` / `data-theme="dark"`).
-- Check browser console logs and network responses for HTMX swap errors (`htmx:afterSwap`, `htmx:responseError`).
+- Follow the project's hybrid testing rules in [`.agents/rules/testing.md`](.agents/rules/testing.md):
+  - **Automated (`pytest` + `TestClient`)**: Cover `app/crud/`, `scripts/` financial indicators, and `app/routes/` (HTMX partial purity, `Cache-Control` branches, mocked Tinybird responses) via `python -m pytest`.
+  - **AI Direct UI Verification**: Verify web UI changes by running the local server and inspecting both desktop and mobile viewports (or using Playwright via `webapp-testing`), checking **Light/Dark** theme contrast and browser console/network logs for HTMX swap errors (`htmx:afterSwap`, `htmx:responseError`).
 
 ### Git Branch, Commit & PR Rules
 - **Branch Naming**: Follow the `conventional-branch` specification (`feature/<name>`, `bugfix/<name>`, `hotfix/<name>`, `chore/<name>`, `refactor/<name>`).
@@ -185,6 +185,8 @@ When working on specific technical domains in this repository, read the correspo
 | Domain / Task | Skill Path |
 |---|---|
 | FastAPI conventions (`Annotated`, `Depends`, routers, `async` vs `def`) | `.agents/skills/fastapi/SKILL.md` |
+| Python testing (`pytest` layout, fixtures, `parametrize`, `monkeypatch`) | `.agents/skills/pytest-best-practices/SKILL.md` |
+| FastAPI & SSR/HTMX testing (`TestClient`, `dependency_overrides`, partials) | `.agents/skills/fastapi-testing/SKILL.md` |
 | HTMX attributes, swap strategies, triggers, HTMX 2.x/4.0 updates | `.agents/skills/htmx/SKILL.md`, `.agents/skills/htmx-knowledge-patch/SKILL.md` |
 | Alpine.js reactivity (`x-data`, `Alpine.data`, `$watch`, events) | `.agents/skills/alpine/SKILL.md` |
 | DaisyUI v5 components, themes, semantic color system | `.agents/skills/daisyui/SKILL.md` |
