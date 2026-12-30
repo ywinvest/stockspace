@@ -16,4 +16,5 @@ TINYBIRD_API_URL: str = (
     os.getenv("TINYBIRD_API_URL") or "https://api.ap-east-1.aws.tinybird.co"
 ).rstrip("/")
 TINYBIRD_TOKEN: str | None = os.getenv("TINYBIRD_TOKEN")
+VERCEL_ANALYTICS_ENABLED: bool = os.getenv("VERCEL_ENV") == "production"
 

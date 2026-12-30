@@ -64,6 +64,13 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script defer src="/static/js/mobile_pager.js"></script>
     <script defer src="/static/js/bottom_sheet_swipe.js"></script>
+    {% if vercel_analytics_enabled %}
+    <!-- Vercel Web Analytics -->
+    <script>
+        window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    </script>
+    <script defer src="/_vercel/insights/script.js"></script>
+    {% endif %}
     <style>
         /* TechTrader Official Palette Theme Overrides (DaisyUI v5) */
         :root,
