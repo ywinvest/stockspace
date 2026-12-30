@@ -27,7 +27,7 @@ Use the right verification method for each layer to maximize accuracy, speed, an
 ### Layout & Execution
 - Place tests under top-level `tests/` mirroring `app/` and `scripts/` (e.g., `app/crud/market.py` → `tests/crud/test_market.py`, `app/routes/views/market.py` → `tests/routes/test_market.py`).
 - Run tests from the repository root with `python -m pytest` (ensures flat-layout `app/` and root modules are importable).
-- Prefer `--import-mode=importlib` and strict pytest options (`strict_config`, `strict_markers`, `strict_xfail`) when configuring `pyproject.toml` / `pytest.toml`.
+- Prefer `--import-mode=importlib` and strict pytest options (`strict_config`, `strict_markers`, `strict_xfail`) in `pytest.toml` (**do not** add a bare `pyproject.toml` without runtime dependencies, as Vercel's Python runtime prioritizes `pyproject.toml` over `requirements.txt`).
 
 ### Tinybird Isolation (`tinybird.client.tinybird`)
 - **Never hit live Tinybird endpoints in `pytest`.** Unit and route tests must run completely offline and deterministically.
