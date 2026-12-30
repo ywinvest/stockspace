@@ -3,6 +3,9 @@ import pytest
 import market
 from app.crud.market import (
     format_market_cap,
+    format_volume,
+    get_market_dashboard_data,
+    get_market_ranking_data,
     get_market_status,
     normalize_ranking_params,
 )
@@ -20,6 +23,21 @@ from tinybird.client import tinybird
 )
 def test_format_market_cap(marcap, expected):
     assert format_market_cap(marcap) == expected
+
+
+@pytest.mark.parametrize(
+    ("volume", "expected"),
+    [
+        pytest.param(None, "-", id="none"),
+        pytest.param(0, "-", id="zero"),
+        pytest.param(9_500, "9,500", id="under-10k"),
+        pytest.param(125_000, "12.5만", id="tens-of-thousands"),
+        pytest.param(15_000_000, "1,500만", id="over-10m"),
+        pytest.param(250_000_000, "2.5억", id="hundreds-of-millions"),
+    ],
+)
+def test_format_volume(volume, expected):
+    assert format_volume(volume) == expected
 
 
 @pytest.mark.parametrize(
@@ -99,3 +117,95 @@ def test_get_market_status_handles_tinybird_exception(monkeypatch):
     assert result["signal"] == "red"
     assert result["signal_text"] == "실패"
     assert "Tinybird timeout" in result["status_msg"]
+
+
+def test_get_market_dashboard_data_falls_back_when_no_date(monkeypatch):
+    monkeypatch.setattr(tinybird.latest_market_indices, "query", lambda params: {"data": []})
+    monkeypatch.setattr(tinybird.latest_rs_date, "query", lambda *args, **kwargs: {"data": []})
+
+    result = get_market_dashboard_data()
+
+    assert "Mock Data" in result["latest_date"]
+    assert len(result["kospi_rs_top5"]) == 5
+    assert len(result["kosdaq_rs_top5"]) == 5
+
+
+def test_get_market_ranking_data_forwards_params_and_formats_rows(monkeypatch):
+    captured = {}
+
+    def fake_ranking_query(params):
+        captured.update(params)
+        return {
+            "data": [
+                {
+                    "name": "삼성전자",
+                    "code": "005930",
+                    "market": "KOSPI",
+                    "close": 85000,
+                    "volume": 12_000_000,
+                    "changes": 2000,
+                    "changes_ratio": 2.4,
+                    "marcap": 500_000_000_000_000,
+                    "amount": 1_200_000_000_000,
+                    "rs": 95.0,
+                    "rs_1m": 96.0,
+                    "rs_3m": 94.0,
+                    "rs_6m": 90.0,
+                    "rs_12m": 88.0,
+                    "prev_high_52w": 84000,
+                    "prev_high_all_time": 90000,
+                },
+                {
+                    "name": "에코프로",
+                    "code": "086520",
+                    "market": "KOSDAQ GLOBAL",
+                    "close": 95000,
+                    "volume": 0,
+                    "changes": -500,
+                    "changes_ratio": -0.5,
+                    "marcap": 0,
+                    "amount": 0,
+                    "rs": 82.0,
+                    "prev_high_52w": 100000,
+                    "prev_high_all_time": 120000,
+                },
+            ]
+        }
+
+    monkeypatch.setattr(tinybird.market_ranking_stocks, "query", fake_ranking_query)
+
+    result = get_market_ranking_data(date_str="2026-06-28", tab="AMOUNT", market_name="kospi", limit=20)
+
+    assert captured == {
+        "target_date": "2026-06-28",
+        "metric": "amount",
+        "market_name": "KOSPI",
+        "limit": 20,
+    }
+    assert result["tab"] == "amount"
+    assert result["market"] == "KOSPI"
+    assert len(result["stocks"]) == 2
+    first, second = result["stocks"]
+    assert first["rank"] == 1
+    assert first["market"] == "KOSPI"
+    assert first["volume_formatted"] == "1,200만"
+    assert first["is_52w_high"] is True
+    assert first["is_all_time_high"] is False
+    assert first["drawer_payload"]["is_52w_high"] == "true"
+    assert second["market"] == "KOSDAQ"
+    assert second["marcap_formatted"] == "-"
+    assert second["amount_formatted"] == "-"
+    assert second["volume_formatted"] == "-"
+
+
+def test_get_market_ranking_data_handles_exception(monkeypatch):
+    def broken_query(params):
+        raise RuntimeError("ranking error")
+
+    monkeypatch.setattr(tinybird.market_ranking_stocks, "query", broken_query)
+
+    result = get_market_ranking_data(date_str="2026-06-28")
+
+    assert result["stocks"] == []
+    assert result["date"] == "2026-06-28"
+
