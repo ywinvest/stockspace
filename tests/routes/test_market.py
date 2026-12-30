@@ -108,3 +108,56 @@ def test_market_status_partial_empty_data_uses_no_store(client, monkeypatch):
     assert response.headers["cache-control"] == NO_STORE_HEADERS["Cache-Control"]
     _assert_partial_purity(response.text)
     assert "데이터 부족" in response.text
+
+
+def test_market_ranking_page_shell(client, monkeypatch):
+    monkeypatch.setattr(
+        tinybird.latest_rs_date,
+        "query",
+        lambda *args, **kwargs: {"data": [{"date": "2026-06-28"}]},
+    )
+
+    response = client.get("/market/ranking?tab=AMOUNT&market=kospi")
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert response.headers["cache-control"] == PAGE_CACHE_HEADERS["Cache-Control"]
+    assert "/partials/markets/ranking" in response.text
+
+
+def test_market_ranking_partial_populated_and_empty(client, monkeypatch):
+    monkeypatch.setattr(
+        tinybird.market_ranking_stocks,
+        "query",
+        lambda params: {
+            "data": [
+                {
+                    "name": "SK하이닉스",
+                    "code": "000660",
+                    "market": "KOSPI",
+                    "close": 240000,
+                    "volume": 5_000_000,
+                    "changes": 10000,
+                    "changes_ratio": 4.3,
+                    "marcap": 150_000_000_000_000,
+                    "amount": 1_800_000_000_000,
+                    "rs": 97.0,
+                    "prev_high_52w": 230000,
+                    "prev_high_all_time": 235000,
+                }
+            ]
+        },
+    )
+
+    res_ok = client.get("/partials/markets/ranking?date=2026-06-28&tab=rs&market=ALL")
+    assert res_ok.status_code == 200
+    assert res_ok.headers["cache-control"] == DATED_PARTIAL_CACHE_HEADERS["Cache-Control"]
+    _assert_partial_purity(res_ok.text)
+    assert "SK하이닉스" in res_ok.text
+
+    monkeypatch.setattr(tinybird.market_ranking_stocks, "query", lambda params: {"data": []})
+    res_empty = client.get("/partials/markets/ranking?date=2026-06-28")
+    assert res_empty.status_code == 200
+    assert res_empty.headers["cache-control"] == NO_STORE_HEADERS["Cache-Control"]
+    _assert_partial_purity(res_empty.text)
+
