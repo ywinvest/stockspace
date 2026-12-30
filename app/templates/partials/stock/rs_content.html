@@ -1,4 +1,5 @@
 {% from 'partials/_icons.html' import icon %}
+{% from 'partials/_no_data_date.html' import no_data_date_state %}
 {% macro distribution_bar(group_label, title, state_var, toggle_fn, dist_expr, segments) %}
 <div class="space-y-1.5" role="group" aria-label="{{ group_label }}">
     <div class="flex items-center justify-between text-[11px] gap-1">
@@ -30,12 +31,7 @@
 <input type="hidden" id="actual-rs-date" data-actual-date value="{{ date or '' }}">
 
 {% if not kpi %}
-<div class="card bg-base-100 border border-base-200 rounded-xl shadow-sm py-24 flex flex-col items-center justify-center gap-3">
-    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-base-content/20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-    </svg>
-    <p class="text-sm text-base-content/50">해당 거래일의 RS 데이터가 없습니다.</p>
-</div>
+{{ no_data_date_state(date, fallback_date) }}
 {% else %}
 {%- set ns = namespace(meta=[], payloads={}) -%}
 {%- for s in stocks -%}

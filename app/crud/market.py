@@ -100,34 +100,55 @@ def _fetch_market_top5_rs(latest_date: str, market_name: str) -> list[dict]:
 
 def get_market_dashboard_data(date_str: str | None = None) -> dict:
     """시장 대시보드(partials/market_status.html)에 필요한 전체 컨텍스트 데이터를 반환합니다."""
+    from app.crud.date_state import resolve_missing_date_state
     from app.crud.stock import get_latest_rs_date
 
     kospi = get_market_status("KOSPI", date_str=date_str)
     kosdaq = get_market_status("KOSDAQ", date_str=date_str)
 
-    effective_date = kospi.get("date") or kosdaq.get("date") or date_str or get_latest_rs_date()
+    kospi_date = str(kospi["date"])[:10] if kospi.get("date") else None
+    kosdaq_date = str(kosdaq["date"])[:10] if kosdaq.get("date") else None
 
-    if effective_date:
-        kospi_rs_top5_list = _fetch_market_top5_rs(effective_date, "KOSPI")
-        kosdaq_rs_top5_list = _fetch_market_top5_rs(effective_date, "KOSDAQ")
+    if date_str:
+        if kospi_date != date_str and kosdaq_date != date_str:
+            known_nearest = kospi_date or kosdaq_date
+            _, fallback_date = resolve_missing_date_state(
+                date_str,
+                known_nearest_date=known_nearest,
+            )
+            return {
+                "has_data": False,
+                "is_no_data_date": True,
+                "fallback_date": fallback_date,
+                "kospi": None,
+                "kosdaq": None,
+                "kospi_rs_top5": [],
+                "kosdaq_rs_top5": [],
+                "latest_date": date_str,
+            }
+        effective_date = date_str
     else:
-        effective_date = "2026-06-28 (Mock Data)"
-        kospi_rs_top5_list = [
-            {"name": "삼성전자", "code": "005930", "close": 84500, "changes_ratio": 2.5, "marcap_formatted": "500조", "amount_formatted": "1.5조", "rs": 98.5, "is_52w_high": True, "is_all_time_high": False, "is_top_gainer": False},
-            {"name": "SK하이닉스", "code": "000660", "close": 235000, "changes_ratio": 5.2, "marcap_formatted": "120조", "amount_formatted": "2.1조", "rs": 97.2, "is_52w_high": True, "is_all_time_high": True, "is_top_gainer": True},
-            {"name": "현대차", "code": "005380", "close": 285000, "changes_ratio": -1.2, "marcap_formatted": "50조", "amount_formatted": "3000억", "rs": 95.1, "is_52w_high": False, "is_all_time_high": False, "is_top_gainer": False},
-            {"name": "NAVER", "code": "035420", "close": 172000, "changes_ratio": 0.5, "marcap_formatted": "30조", "amount_formatted": "1500억", "rs": 93.4, "is_52w_high": False, "is_all_time_high": False, "is_top_gainer": False},
-            {"name": "카카오", "code": "035720", "close": 42000, "changes_ratio": -0.8, "marcap_formatted": "25조", "amount_formatted": "1200억", "rs": 92.0, "is_52w_high": False, "is_all_time_high": False, "is_top_gainer": False},
-        ]
-        kosdaq_rs_top5_list = [
-            {"name": "에코프로비엠", "code": "247540", "close": 195000, "changes_ratio": 8.5, "marcap_formatted": "30조", "amount_formatted": "8000억", "rs": 99.1, "is_52w_high": True, "is_all_time_high": True, "is_top_gainer": True},
-            {"name": "에코프로", "code": "086520", "close": 95000, "changes_ratio": 4.2, "marcap_formatted": "25조", "amount_formatted": "5000억", "rs": 98.4, "is_52w_high": True, "is_all_time_high": False, "is_top_gainer": False},
-            {"name": "셀트리온헬스케어", "code": "091990", "close": 68000, "changes_ratio": -2.1, "marcap_formatted": "15조", "amount_formatted": "2000억", "rs": 96.5, "is_52w_high": False, "is_all_time_high": False, "is_top_gainer": False},
-            {"name": "포스코DX", "code": "022100", "close": 38000, "changes_ratio": 1.5, "marcap_formatted": "10조", "amount_formatted": "3500억", "rs": 95.2, "is_52w_high": False, "is_all_time_high": False, "is_top_gainer": False},
-            {"name": "엘앤에프", "code": "066970", "close": 150000, "changes_ratio": -0.5, "marcap_formatted": "8조", "amount_formatted": "1000억", "rs": 94.8, "is_52w_high": False, "is_all_time_high": False, "is_top_gainer": False},
-        ]
+        effective_date = kospi_date or kosdaq_date or get_latest_rs_date()
+
+    if not effective_date:
+        return {
+            "has_data": False,
+            "is_no_data_date": True,
+            "fallback_date": None,
+            "kospi": None,
+            "kosdaq": None,
+            "kospi_rs_top5": [],
+            "kosdaq_rs_top5": [],
+            "latest_date": "",
+        }
+
+    kospi_rs_top5_list = _fetch_market_top5_rs(effective_date, "KOSPI")
+    kosdaq_rs_top5_list = _fetch_market_top5_rs(effective_date, "KOSDAQ")
 
     return {
+        "has_data": True,
+        "is_no_data_date": False,
+        "fallback_date": None,
         "kospi": kospi,
         "kosdaq": kosdaq,
         "kospi_rs_top5": kospi_rs_top5_list,
@@ -255,6 +276,13 @@ def get_market_ranking_data(
         except Exception as e:
             print(f"Tinybird query failed for market ranking ({safe_tab}/{safe_market}): {e}")
 
+    is_no_data_date = False
+    fallback_date: str | None = None
+    if not stocks:
+        from app.crud.date_state import resolve_missing_date_state
+
+        is_no_data_date, fallback_date = resolve_missing_date_state(effective_date)
+
     return {
         "stocks": stocks,
         "date": effective_date,
@@ -262,6 +290,8 @@ def get_market_ranking_data(
         "market": safe_market,
         "ranking_tabs": RANKING_TABS,
         "ranking_markets": RANKING_MARKETS,
+        "is_no_data_date": is_no_data_date,
+        "fallback_date": fallback_date,
     }
 
 

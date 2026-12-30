@@ -32,7 +32,8 @@ def market_status(request: Request, date: str | None = None):
     """HTMX 요청을 받아 KOSPI/KOSDAQ 시장 상태 및 RS Top 5 파셜을 렌더링"""
     context = get_market_dashboard_data(date_str=date)
     has_data = bool(
-        context.get("kospi", {}).get("close") or context.get("kosdaq", {}).get("close")
+        (context.get("kospi") or {}).get("close")
+        or (context.get("kosdaq") or {}).get("close")
     )
     return templates.TemplateResponse(
         request=request,

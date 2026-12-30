@@ -791,6 +791,39 @@
         }));
     }
 
+    window.selectStockspaceDate = function selectStockspaceDate(nextDate) {
+        if (!nextDate) return;
+        const isMobile = window.innerWidth < 768;
+        const mobileInput = document.getElementById('mobile-date-input');
+        const desktopInput = document.getElementById('domain-date-input');
+        const primaryInput = isMobile && mobileInput ? mobileInput : (desktopInput || mobileInput);
+
+        if (primaryInput) {
+            primaryInput.value = nextDate;
+            if (mobileInput && mobileInput !== primaryInput) {
+                mobileInput.value = nextDate;
+            }
+            if (desktopInput && desktopInput !== primaryInput) {
+                desktopInput.value = nextDate;
+            }
+            primaryInput.dispatchEvent(new Event('change', { bubbles: true }));
+            return;
+        }
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('date', nextDate);
+        window.location.href = url.toString();
+    };
+
+    document.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-select-date]');
+        if (!btn) return;
+        const targetDate = btn.getAttribute('data-select-date');
+        if (targetDate) {
+            window.selectStockspaceDate(targetDate);
+        }
+    });
+
     if (window.Alpine) {
         registerControllers(window.Alpine);
     } else {

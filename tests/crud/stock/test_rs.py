@@ -85,7 +85,13 @@ def test_build_rs_dashboard_context_computes_kpis():
 
 def test_build_rs_dashboard_context_empty():
     ctx = build_rs_dashboard_context(None, [])
-    assert ctx == {"date": "", "stocks": [], "kpi": None}
+    assert ctx == {
+        "date": "",
+        "stocks": [],
+        "kpi": None,
+        "is_no_data_date": True,
+        "fallback_date": None,
+    }
 
 
 def test_get_rs_dashboard_data_forwards_params_and_handles_error(monkeypatch):
@@ -104,11 +110,23 @@ def test_get_rs_dashboard_data_forwards_params_and_handles_error(monkeypatch):
 
     assert captured == {"target_date": "2026-06-28", "min_rs": RS_LEADER_MIN_SCORE}
     assert len(ctx["stocks"]) == 1
+    assert ctx["is_no_data_date"] is False
 
     monkeypatch.setattr(
         tinybird.rs_leader_stocks,
         "query",
         lambda params: (_ for _ in ()).throw(RuntimeError("tinybird down")),
     )
+    monkeypatch.setattr(
+        tinybird.latest_market_indices,
+        "query",
+        lambda params: {"data": [{"date": "2026-06-26"}]},
+    )
     err_ctx = get_rs_dashboard_data(date_str="2026-06-28")
-    assert err_ctx == {"date": "2026-06-28", "stocks": [], "kpi": None}
+    assert err_ctx == {
+        "date": "2026-06-28",
+        "stocks": [],
+        "kpi": None,
+        "is_no_data_date": True,
+        "fallback_date": "2026-06-26",
+    }

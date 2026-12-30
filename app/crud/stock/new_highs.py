@@ -82,15 +82,20 @@ def build_new_highs_dashboard_context(
     target_date: str | None,
     raw_stocks: list[dict[str, Any]],
     raw_history: list[dict[str, Any]],
+    *,
+    is_no_data_date: bool = False,
+    fallback_date: str | None = None,
 ) -> dict[str, Any]:
     """신고가 대시보드(통합 20거래일 추이 카드 + 종목 리스트) 렌더링 컨텍스트를 조립합니다."""
-    if not target_date:
+    if not target_date or is_no_data_date:
         return {
-            "date": "",
+            "date": target_date or "",
             "stocks": [],
             "counts": {"high_52w": 0, "ath": 0},
             "kpi": None,
             "breadth_history": [],
+            "is_no_data_date": True,
+            "fallback_date": fallback_date,
         }
 
     enriched = [enrich_new_high_row(row, target_date) for row in raw_stocks]
@@ -131,14 +136,21 @@ def build_new_highs_dashboard_context(
             "kosdaq_ath_count": kosdaq_ath_count,
         },
         "breadth_history": history,
+        "is_no_data_date": False,
+        "fallback_date": None,
     }
 
 
 def get_new_highs_dashboard_data(date_str: str | None = None) -> dict[str, Any]:
     """Tinybird에서 신고가 돌파 종목과 최근 20거래일 브레드스 추이를 조회합니다."""
+    from app.crud.date_state import resolve_missing_date_state
+
     target_date = date_str or get_latest_rs_date()
     if not target_date:
-        return build_new_highs_dashboard_context(None, [], [])
+        _, fallback_date = resolve_missing_date_state(None)
+        return build_new_highs_dashboard_context(
+            None, [], [], is_no_data_date=True, fallback_date=fallback_date
+        )
 
     raw_stocks: list[dict[str, Any]] = []
     raw_history: list[dict[str, Any]] = []
@@ -148,6 +160,13 @@ def get_new_highs_dashboard_data(date_str: str | None = None) -> dict[str, Any]:
         raw_stocks = res.get("data") or []
     except Exception as e:
         print(f"Tinybird query failed for new_high_stocks: {e}")
+
+    if not raw_stocks:
+        is_no_data_date, fallback_date = resolve_missing_date_state(target_date)
+        if is_no_data_date:
+            return build_new_highs_dashboard_context(
+                target_date, [], [], is_no_data_date=True, fallback_date=fallback_date
+            )
 
     try:
         hist_res = tinybird.new_high_breadth_history.query(

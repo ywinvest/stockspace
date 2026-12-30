@@ -67,13 +67,18 @@ def enrich_rs_leader_row(
 def build_rs_dashboard_context(
     target_date: str | None,
     raw_stocks: list[dict[str, Any]],
+    *,
+    is_no_data_date: bool = False,
+    fallback_date: str | None = None,
 ) -> dict[str, Any]:
     """RS 2단 대시보드(컴팩트 요약 카드 + RS 80+ 종목 리스트) 렌더링 컨텍스트를 조립합니다."""
-    if not target_date or not raw_stocks:
+    if not target_date or not raw_stocks or is_no_data_date:
         return {
             "date": target_date or "",
             "stocks": [],
             "kpi": None,
+            "is_no_data_date": True,
+            "fallback_date": fallback_date,
         }
 
     stocks = [
@@ -103,14 +108,21 @@ def build_rs_dashboard_context(
             "kospi_accel_count": kospi_accel_count,
             "kosdaq_accel_count": kosdaq_accel_count,
         },
+        "is_no_data_date": False,
+        "fallback_date": None,
     }
 
 
 def get_rs_dashboard_data(date_str: str | None = None) -> dict[str, Any]:
     """Tinybird에서 당일 RS 80+ 주도주 목록을 조회합니다."""
+    from app.crud.date_state import resolve_missing_date_state
+
     target_date = date_str or get_latest_rs_date()
     if not target_date:
-        return build_rs_dashboard_context(None, [])
+        _, fallback_date = resolve_missing_date_state(None)
+        return build_rs_dashboard_context(
+            None, [], is_no_data_date=True, fallback_date=fallback_date
+        )
 
     raw_stocks: list[dict[str, Any]] = []
     try:
@@ -120,5 +132,11 @@ def get_rs_dashboard_data(date_str: str | None = None) -> dict[str, Any]:
         raw_stocks = res.get("data") or []
     except Exception as e:
         print(f"Tinybird query failed for rs_leader_stocks: {e}")
+
+    if not raw_stocks:
+        _, fallback_date = resolve_missing_date_state(target_date)
+        return build_rs_dashboard_context(
+            target_date, [], is_no_data_date=True, fallback_date=fallback_date
+        )
 
     return build_rs_dashboard_context(target_date, raw_stocks)
