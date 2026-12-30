@@ -496,10 +496,19 @@ def get_screener_data(
         except Exception as e:
             print(f"Tinybird query failed for screen_stocks: {e}")
 
+    is_no_data_date = False
+    fallback_date: str | None = None
+    if not stocks and market_counts["ALL"] == 0:
+        from app.crud.date_state import resolve_missing_date_state
+
+        is_no_data_date, fallback_date = resolve_missing_date_state(effective_date)
+
     return {
         "stocks": stocks,
         "total_count": len(stocks),
         "market_counts": market_counts,
         "date": effective_date or "",
         "filters": norm,
+        "is_no_data_date": is_no_data_date,
+        "fallback_date": fallback_date,
     }

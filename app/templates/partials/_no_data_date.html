@@ -1,0 +1,27 @@
+{% from 'partials/_icons.html' import icon %}
+
+{% macro no_data_date_state(target_date='', fallback_date='', container_cls='card bg-base-100 border border-base-200 rounded-xl shadow-sm') %}
+<div class="{{ container_cls }} py-20 px-4 flex flex-col items-center justify-center text-center gap-3"
+     data-no-data-date-state="true"
+     data-requested-date="{{ target_date or '' }}">
+    <div class="w-12 h-12 rounded-2xl bg-base-200/80 flex items-center justify-center text-base-content/45">
+        {{ icon('calendar_empty', 'w-7 h-7', fill_opacity='0.14') }}
+    </div>
+    <div class="space-y-1">
+        <p class="text-sm sm:text-base font-bold text-base-content/85">
+            {% if target_date %}{{ target_date }} 데이터가 없습니다{% else %}표시할 데이터가 없습니다{% endif %}
+        </p>
+        <p class="text-xs sm:text-sm text-base-content/55">
+            휴장일이거나 아직 시세 데이터가 반영되지 않았습니다.
+        </p>
+    </div>
+    {% if fallback_date and fallback_date != target_date %}
+    <button type="button"
+            data-select-date="{{ fallback_date }}"
+            class="btn btn-sm btn-primary btn-soft gap-1.5 mt-1 font-semibold">
+        <span>최근 데이터 보기</span>
+        <span class="font-mono text-xs opacity-80">({{ fallback_date }})</span>
+    </button>
+    {% endif %}
+</div>
+{% endmacro %}

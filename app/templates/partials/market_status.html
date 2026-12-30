@@ -1,4 +1,8 @@
+{% from 'partials/_no_data_date.html' import no_data_date_state %}
 <input type="hidden" id="actual-market-date" data-actual-date value="{{ latest_date if latest_date and latest_date|length == 10 else '' }}">
+{% if is_no_data_date or not kospi or not kosdaq %}
+{{ no_data_date_state(latest_date, fallback_date, 'max-w-[1200px] mx-auto w-full card bg-base-100 border border-base-200 rounded-2xl shadow-sm') }}
+{% else %}
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 max-w-[1200px] mx-auto w-full">
     <!-- KOSPI Card (aspect-[2/1] on mobile to form 1:1 when stacked) -->
     <div class="card glass rounded-2xl p-3 md:p-5 shadow-xl relative overflow-hidden group flex flex-col justify-center aspect-[2/1] lg:aspect-auto">
@@ -300,3 +304,4 @@
         </div>
     </div>
 </div>
+{% endif %}

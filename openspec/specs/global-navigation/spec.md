@@ -42,3 +42,14 @@ Stockspace 웹 애플리케이션 전체의 글로벌 내비게이션(데스크�
 - **WHEN** 사용자가 모바일 또는 데스크톱에서 `시장` 및 `종목` 도메인 메뉴를 탐색한다
 - **THEN** `랭킹`·`신고가`·`스크리너`에는 `N`(신규 기능) 배지가, `RS`에는 `U`(업데이트) 배지가 Light/Dark 테마 대비를 유지하며 노출되고, `MENU_BADGES`에서 해당 키를 제거하면 3개 내비게이션 영역에서 동시에 비노출된다
 
+### Requirement: Unified Missing-Data Date State Across Data Pages
+시스템은 기준일 선택기를 사용하는 5개 데이터 페이지(`시장 현황`, `랭킹`, `RS`, `신고가`, `스크리너`)에서 선택한 날짜에 시세 데이터가 존재하지 않을 때(주말·공휴일 또는 데이터 미적재일) 공통 파셜(`partials/_no_data_date.html`)을 사용하여 일관된 빈 상태 카드(`"{date} 데이터가 없습니다"`, `"휴장일이거나 아직 시세 데이터가 반영되지 않았습니다."`)와 원클릭 `"최근 데이터 보기 ({fallback_date})"` 이동 버튼을 표시하고, 정상 거래일의 필터 조건 불일치 빈 상태와 명확히 구분해야 한다(SHALL).
+
+#### Scenario: Selecting a date with no market data across any of the 5 data pages
+- **WHEN** 사용자가 날짜 선택기 또는 `?date=` 쿼리로 시세 데이터가 없는 날짜(예: `2026-02-01`)를 조회한다
+- **THEN** 5개 페이지 모두 `data-no-data-date-state="true"` 공통 빈 상태 카드를 표시하며, 직전(또는 최신) 데이터 적재일(`fallback_date`)이 존재하면 `data-select-date="{fallback_date}"` 버튼을 클릭해 데스크톱·모바일 날짜 입력기와 URL 및 데이터를 즉시 해당 일자로 갱신할 수 있다
+
+#### Scenario: Valid trading day with zero filter matches remains distinct
+- **WHEN** 시세 데이터가 존재하는 정상 거래일에서 스크리너 필터 조건에 맞는 종목이 0건이거나 신고가 돌파 종목이 0건이다
+- **THEN** 시스템은 데이터 미존재 빈 상태 대신 각 페이지 고유의 조건 불일치 안내(스크리너 `"선택한 조건에 해당하는 종목이 없습니다."` + `"필터 초기화"` 버튼, 신고가 0건 대시보드)를 유지한다
+

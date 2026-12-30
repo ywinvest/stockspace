@@ -107,7 +107,31 @@ def test_market_status_partial_empty_data_uses_no_store(client, monkeypatch):
     assert response.status_code == 200
     assert response.headers["cache-control"] == NO_STORE_HEADERS["Cache-Control"]
     _assert_partial_purity(response.text)
-    assert "데이터 부족" in response.text
+    assert "표시할 데이터가 없습니다" in response.text
+    assert "휴장일이거나 아직 시세 데이터가 반영되지 않았습니다." in response.text
+
+
+def test_market_status_partial_missing_date_renders_unified_no_data_state(client, monkeypatch):
+    monkeypatch.setattr(
+        tinybird.latest_market_indices,
+        "query",
+        lambda params: {
+            "data": [
+                {"date": "2026-01-30", "close": 2500.0, "change": 0.01, "ma5": 2490.0, "ma20": 2450.0, "adx": 25.0, "di": 1}
+            ]
+        },
+    )
+
+    response = client.get(
+        "/partials/markets/status?date=2026-02-01",
+        headers={"HX-Request": "true"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == NO_STORE_HEADERS["Cache-Control"]
+    _assert_partial_purity(response.text)
+    assert "2026-02-01 데이터가 없습니다" in response.text
+    assert 'data-select-date="2026-01-30"' in response.text
 
 
 def test_market_ranking_page_shell(client, monkeypatch):

@@ -119,15 +119,41 @@ def test_get_market_status_handles_tinybird_exception(monkeypatch):
     assert "Tinybird timeout" in result["status_msg"]
 
 
-def test_get_market_dashboard_data_falls_back_when_no_date(monkeypatch):
+def test_get_market_dashboard_data_returns_no_data_state_when_empty(monkeypatch):
     monkeypatch.setattr(tinybird.latest_market_indices, "query", lambda params: {"data": []})
     monkeypatch.setattr(tinybird.latest_rs_date, "query", lambda *args, **kwargs: {"data": []})
 
     result = get_market_dashboard_data()
 
-    assert "Mock Data" in result["latest_date"]
-    assert len(result["kospi_rs_top5"]) == 5
-    assert len(result["kosdaq_rs_top5"]) == 5
+    assert result["has_data"] is False
+    assert result["is_no_data_date"] is True
+    assert result["latest_date"] == ""
+    assert result["fallback_date"] is None
+    assert result["kospi"] is None
+    assert result["kosdaq"] is None
+    assert result["kospi_rs_top5"] == []
+    assert result["kosdaq_rs_top5"] == []
+
+
+def test_get_market_dashboard_data_detects_missing_date_and_provides_fallback(monkeypatch):
+    monkeypatch.setattr(
+        tinybird.latest_market_indices,
+        "query",
+        lambda params: {
+            "data": [
+                {"date": "2026-01-30", "close": 2500.0, "change": 0.01, "ma5": 2490.0, "ma20": 2450.0, "adx": 25.0, "di": 1}
+            ]
+        },
+    )
+
+    result = get_market_dashboard_data(date_str="2026-02-01")
+
+    assert result["has_data"] is False
+    assert result["is_no_data_date"] is True
+    assert result["latest_date"] == "2026-02-01"
+    assert result["fallback_date"] == "2026-01-30"
+    assert result["kospi"] is None
+    assert result["kosdaq"] is None
 
 
 def test_get_market_ranking_data_forwards_params_and_formats_rows(monkeypatch):

@@ -79,6 +79,8 @@ def test_build_new_highs_dashboard_context_no_date():
         "counts": {"high_52w": 0, "ath": 0},
         "kpi": None,
         "breadth_history": [],
+        "is_no_data_date": True,
+        "fallback_date": None,
     }
 
 
@@ -96,6 +98,11 @@ def test_get_new_highs_dashboard_data_forwards_params_and_survives_errors(monkey
 
     monkeypatch.setattr(tinybird.new_high_stocks, "query", fake_stocks)
     monkeypatch.setattr(tinybird.new_high_breadth_history, "query", fake_history)
+    monkeypatch.setattr(
+        tinybird.latest_market_indices,
+        "query",
+        lambda params: {"data": [{"date": "2026-06-28"}]},
+    )
 
     ctx = get_new_highs_dashboard_data(date_str="2026-06-28")
 
@@ -104,3 +111,20 @@ def test_get_new_highs_dashboard_data_forwards_params_and_survives_errors(monkey
     assert ctx["date"] == "2026-06-28"
     assert ctx["breadth_history"] == []
     assert ctx["kpi"]["prev_day_52w_delta"] is None
+    assert ctx["is_no_data_date"] is False
+
+
+def test_get_new_highs_dashboard_data_detects_missing_data_date(monkeypatch):
+    monkeypatch.setattr(tinybird.new_high_stocks, "query", lambda params: {"data": []})
+    monkeypatch.setattr(
+        tinybird.latest_market_indices,
+        "query",
+        lambda params: {"data": [{"date": "2026-01-30"}]},
+    )
+
+    ctx = get_new_highs_dashboard_data(date_str="2026-02-01")
+
+    assert ctx["date"] == "2026-02-01"
+    assert ctx["kpi"] is None
+    assert ctx["is_no_data_date"] is True
+    assert ctx["fallback_date"] == "2026-01-30"
