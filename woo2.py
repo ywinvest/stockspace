@@ -165,9 +165,11 @@ def _first_signal_date(mask):
 
 def calculate_volume_spike_drop_confirmed(runner_data, valid_dates_mask):
   """
-  거래량 실린 장대 음봉(volume_spike_drop) 발생일(T) 이후 T+1, T+2 종가가
-  모두 T일 시가(Open[T])를 넘어서지 못했을 때 T+2 종가 청산을 확정합니다.
-  T+1 또는 T+2 중 하루라도 종가가 Open[T]를 초과하면 계속 보유합니다.
+  거래량 실린 장대 음봉(volume_spike_drop) 발생일(T) 이후 2단계 회복 확인 로직(완전 벡터화):
+  - T+1 즉시 회복(리셋): T+1 양봉(Close > Open) & Close[T+1] > High[T] -> 경고 해제, T+2부터 정상 보유
+  - T+1 조기 청산: T+1이 음봉/도지(Close <= Open) -> T+1 종가 즉시 청산
+  - T+2 누적 회복: T+1 양봉이었으나 High[T] 미돌파 시, T+2 양봉 & Close[T+2] > High[T] &
+    (Volume[T+1] + Volume[T+2] > Volume[T])이면 계속 보유, 미충족 시 T+2 종가 청산
   """
   volume_spike_drop = (
       (
@@ -178,13 +180,47 @@ def calculate_volume_spike_drop_confirmed(runner_data, valid_dates_mask):
       (runner_data['Close'] / runner_data['Open'] - 1 < -1 * BASE_RISK)  # -8%
   )
 
-  spike_open = runner_data['Open'].shift(2)
-  return (
-      (volume_spike_drop & valid_dates_mask).shift(2, fill_value=False) &
-      (runner_data['Close'].shift(1) <= spike_open) &
-      (runner_data['Close'] <= spike_open) &
-      valid_dates_mask
+  valid_spike = volume_spike_drop & valid_dates_mask
+  open_s = runner_data['Open']
+  close_s = runner_data['Close']
+  high_s = runner_data['High']
+  volume_s = runner_data['Volume']
+
+  # T+1 조기 청산: T일 스파이크 발생 후 T+1이 양봉이 아니면(Close <= Open) T+2를 기다리지 않고 즉시 청산
+  exit_at_t1 = (
+      valid_spike.shift(1, fill_value=False) &
+      high_s.shift(1).notna() &
+      (close_s <= open_s)
   )
+
+  # T+2 청산 확정: T+1이 양봉이었으나 High[T]를 못 넘긴 경우에만 T+2 누적 회복 여부 판정
+  spike_high = high_s.shift(2)
+  spike_volume = volume_s.shift(2)
+  t1_extended = (
+      (close_s.shift(1) > open_s.shift(1)) &
+      (close_s.shift(1) <= spike_high)
+  )
+  t2_valid_data = (
+      spike_high.notna() &
+      spike_volume.notna() &
+      open_s.notna() &
+      close_s.notna() &
+      volume_s.shift(1).notna() &
+      volume_s.notna()
+  )
+  t2_failed = (
+      (close_s <= open_s) |
+      (close_s <= spike_high) |
+      ((volume_s.shift(1) + volume_s) <= spike_volume)
+  )
+  exit_at_t2 = (
+      valid_spike.shift(2, fill_value=False) &
+      t1_extended &
+      t2_valid_data &
+      t2_failed
+  )
+
+  return (exit_at_t1 | exit_at_t2) & valid_dates_mask
 
 
 def buy_and_sell(df, kospi_df, kosdaq_df):
@@ -340,7 +376,7 @@ def buy_and_sell(df, kospi_df, kosdaq_df):
           if len(runner_data) > 1:
             valid_dates_mask = runner_data.index > sell_date
 
-            # 1. 거래량 실린 장대 음봉 (오닐식 청산 - T+1, T+2 모두 T일 시가 미돌파 시 T+2 종가 청산)
+            # 1. 거래량 실린 장대 음봉 (오닐식 청산 - T+1 양봉 High[T] 즉시 회복 시 리셋, 음봉 시 T+1 조기 청산, 미돌파 시 T+2 양봉+High[T]+거래량합 회복 확인)
             volume_spike_drop_confirmed = calculate_volume_spike_drop_confirmed(
                 runner_data, valid_dates_mask
             )

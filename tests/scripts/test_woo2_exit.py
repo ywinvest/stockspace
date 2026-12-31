@@ -24,11 +24,16 @@ def _make_runner_df(rows: list[dict], start: str = "2026-01-05") -> pd.DataFrame
     return pd.DataFrame(records, index=dates)
 
 
-def _spike_row(open_price: float = 150.0, close_price: float = 135.0, volume: float = 2_000.0) -> dict:
-    """Create a candle that satisfies volume_spike_drop (Close/Open - 1 = -10% < -8%, Change = -10% < -8%)."""
+def _spike_row(
+    open_price: float = 150.0,
+    high_price: float = 155.0,
+    close_price: float = 135.0,
+    volume: float = 2_000.0,
+) -> dict:
+    """Create a candle satisfying volume_spike_drop (Close/Open - 1 = -10% < -8%, Change = -10% < -8%)."""
     return {
         "Open": open_price,
-        "High": open_price,
+        "High": high_price,
         "Low": close_price,
         "Close": close_price,
         "Volume": volume,
@@ -37,44 +42,113 @@ def _spike_row(open_price: float = 150.0, close_price: float = 135.0, volume: fl
 
 
 @pytest.mark.parametrize(
-    ("t1_close", "t2_close", "expected_confirmed"),
+    ("t1_row", "t2_row", "expected_exit_iloc"),
     [
-        pytest.param(145.0, 148.0, True, id="both-below-spike-open-confirms-at-t2"),
-        pytest.param(150.0, 150.0, True, id="both-equal-to-spike-open-confirms-at-t2"),
-        pytest.param(150.1, 140.0, False, id="t1-exceeds-spike-open-holds"),
-        pytest.param(140.0, 150.1, False, id="t2-exceeds-spike-open-holds"),
-        pytest.param(152.0, 155.0, False, id="both-exceed-spike-open-holds"),
+        pytest.param(
+            # T+1 bullish & Close > High[T]=155 -> immediate reset; T+2 bearish pullback does NOT exit
+            {"Open": 140.0, "Close": 156.0, "Volume": 800.0},
+            {"Open": 160.0, "Close": 152.0, "Volume": 500.0},
+            None,
+            id="t1-bullish-breaks-high-resets-even-if-t2-bearish",
+        ),
+        pytest.param(
+            # T+1 bearish -> early exit at T+1 (iloc 2) without waiting for T+2
+            {"Open": 138.0, "Close": 134.0, "Volume": 1_500.0},
+            {"Open": 135.0, "Close": 160.0, "Volume": 2_000.0},
+            2,
+            id="t1-bearish-early-exits-at-t1",
+        ),
+        pytest.param(
+            # T+1 doji (Close == Open) -> not bullish -> early exit at T+1 (iloc 2)
+            {"Open": 136.0, "Close": 136.0, "Volume": 1_500.0},
+            {"Open": 136.0, "Close": 160.0, "Volume": 2_000.0},
+            2,
+            id="t1-doji-early-exits-at-t1",
+        ),
+        pytest.param(
+            # T+1 gapped above High[T] but closed bearish -> not bullish -> early exit at T+1
+            {"Open": 162.0, "Close": 158.0, "Volume": 2_500.0},
+            {"Open": 158.0, "Close": 165.0, "Volume": 1_500.0},
+            2,
+            id="t1-gap-up-bearish-early-exits-at-t1",
+        ),
+        pytest.param(
+            # T+1 bullish <= High[T], T+2 bullish > High[T] & Vol[T+1]+Vol[T+2]=2100 > Vol[T]=2000 -> holds
+            {"Open": 136.0, "Close": 148.0, "Volume": 1_100.0},
+            {"Open": 148.0, "Close": 156.0, "Volume": 1_000.0},
+            None,
+            id="t2-cumulative-recovery-bullish-high-and-volume-holds",
+        ),
+        pytest.param(
+            # T+1 bullish <= High[T], T+2 bullish > Open[T]=150 but <= High[T]=155 -> exits at T+2 (iloc 3)
+            {"Open": 136.0, "Close": 148.0, "Volume": 1_200.0},
+            {"Open": 148.0, "Close": 155.0, "Volume": 1_200.0},
+            3,
+            id="t2-close-equal-to-spike-high-exits-at-t2",
+        ),
+        pytest.param(
+            # T+1 bullish, T+2 bullish > High[T], but Vol[T+1]+Vol[T+2] == 2000 <= Vol[T]=2000 -> exits at T+2
+            {"Open": 136.0, "Close": 148.0, "Volume": 1_000.0},
+            {"Open": 148.0, "Close": 156.0, "Volume": 1_000.0},
+            3,
+            id="t2-volume-sum-equal-to-spike-volume-exits-at-t2",
+        ),
+        pytest.param(
+            # T+1 bullish, T+2 > High[T] & volume sufficient, but T+2 is bearish -> exits at T+2
+            {"Open": 136.0, "Close": 148.0, "Volume": 1_200.0},
+            {"Open": 160.0, "Close": 156.0, "Volume": 1_200.0},
+            3,
+            id="t2-bearish-despite-above-high-exits-at-t2",
+        ),
+        pytest.param(
+            # T+1 exact equal to High[T]=155 (not > High[T]) extends to T+2; T+2 fails -> exits at T+2
+            {"Open": 140.0, "Close": 155.0, "Volume": 1_200.0},
+            {"Open": 154.0, "Close": 153.0, "Volume": 1_200.0},
+            3,
+            id="t1-equal-to-high-extends-and-t2-fails",
+        ),
     ],
 )
-def test_calculate_volume_spike_drop_confirmed_two_day_open_recovery(
-    t1_close, t2_close, expected_confirmed
-):
+def test_calculate_volume_spike_drop_confirmed_plan_a(t1_row, t2_row, expected_exit_iloc):
     rows = [
         {"Open": 148.0, "Close": 150.0, "Volume": 1_000.0},  # iloc 0: sell_date
-        _spike_row(open_price=150.0, close_price=135.0, volume=2_000.0),  # iloc 1: T
-        {"Open": 136.0, "Close": t1_close, "Volume": 1_000.0},  # iloc 2: T+1
-        {"Open": 140.0, "Close": t2_close, "Volume": 1_000.0},  # iloc 3: T+2
-        {"Open": 145.0, "Close": 146.0, "Volume": 1_000.0},  # iloc 4: T+3
+        _spike_row(open_price=150.0, high_price=155.0, close_price=135.0, volume=2_000.0),  # iloc 1: T
+        t1_row,  # iloc 2: T+1
+        t2_row,  # iloc 3: T+2
+        {"Open": 155.0, "Close": 157.0, "Volume": 1_000.0},  # iloc 4: T+3
+    ]
+    runner_df = _make_runner_df(rows)
+    valid_dates_mask = runner_df.index > runner_df.index[0]
+
+    confirmed = woo2.calculate_volume_spike_drop_confirmed(runner_df, valid_dates_mask)
+    first_exit = woo2._first_signal_date(confirmed)
+
+    expected_date = runner_df.index[expected_exit_iloc] if expected_exit_iloc is not None else None
+    assert first_exit == expected_date
+
+
+def test_t1_immediate_recovery_resets_and_allows_fresh_spike_at_t2():
+    rows = [
+        {"Open": 148.0, "Close": 150.0, "Volume": 1_000.0},  # iloc 0: sell_date
+        _spike_row(open_price=150.0, high_price=155.0, close_price=135.0, volume=2_000.0),  # iloc 1: T1
+        {"Open": 140.0, "High": 158.0, "Close": 156.0, "Volume": 1_500.0},  # iloc 2: T1+1 recovers (>155), resets!
+        _spike_row(open_price=156.0, high_price=160.0, close_price=140.0, volume=3_000.0),  # iloc 3: T2 fresh spike
+        {"Open": 141.0, "High": 142.0, "Close": 138.0, "Volume": 1_000.0},  # iloc 4: T2+1 bearish -> exit
     ]
     runner_df = _make_runner_df(rows)
     valid_dates_mask = runner_df.index > runner_df.index[0]
 
     confirmed = woo2.calculate_volume_spike_drop_confirmed(runner_df, valid_dates_mask)
 
-    # Never triggers on sell_date, T, or T+1
-    assert not confirmed.iloc[0]
-    assert not confirmed.iloc[1]
-    assert not confirmed.iloc[2]
-    assert bool(confirmed.iloc[3]) is expected_confirmed
-    assert not confirmed.iloc[4]
+    assert woo2._first_signal_date(confirmed) == runner_df.index[4]
 
 
 def test_spike_on_sell_date_is_ignored():
     rows = [
-        {"Open": 150.0, "Close": 135.0, "Volume": 2_000.0, "Change": -0.10},  # iloc 0: sell_date
-        {"Open": 135.0, "Close": 136.0, "Volume": 1_000.0},
-        {"Open": 136.0, "Close": 137.0, "Volume": 1_000.0},
-        {"Open": 137.0, "Close": 138.0, "Volume": 1_000.0},
+        _spike_row(open_price=150.0, high_price=155.0, close_price=135.0, volume=2_000.0),  # iloc 0: sell_date
+        {"Open": 136.0, "Close": 134.0, "Volume": 1_000.0},
+        {"Open": 134.0, "Close": 132.0, "Volume": 1_000.0},
+        {"Open": 132.0, "Close": 131.0, "Volume": 1_000.0},
     ]
     runner_df = _make_runner_df(rows)
     valid_dates_mask = runner_df.index > runner_df.index[0]
@@ -98,9 +172,9 @@ def test_spike_on_sell_date_is_ignored():
             [
                 {"Open": 148.0, "Close": 150.0, "Volume": 1_000.0},
                 _spike_row(),
-                {"Open": 136.0, "Close": 138.0, "Volume": 1_000.0},
+                {"Open": 136.0, "Close": 145.0, "Volume": 1_000.0},  # bullish T+1 awaiting T+2
             ],
-            id="spike-on-second-last-bar-len-3",
+            id="bullish-t1-on-last-bar-len-3",
         ),
     ],
 )
@@ -116,17 +190,19 @@ def test_insufficient_bars_after_spike_does_not_confirm_prematurely(rows):
 @pytest.mark.parametrize(
     ("nan_iloc", "nan_col"),
     [
-        pytest.param(1, "Open", id="nan-spike-open"),
+        pytest.param(1, "High", id="nan-spike-high"),
         pytest.param(2, "Close", id="nan-t1-close"),
+        pytest.param(2, "Volume", id="nan-t1-volume"),
         pytest.param(3, "Close", id="nan-t2-close"),
+        pytest.param(3, "Volume", id="nan-t2-volume"),
     ],
 )
 def test_nan_values_do_not_trigger_false_positive_exit(nan_iloc, nan_col):
     rows = [
         {"Open": 148.0, "Close": 150.0, "Volume": 1_000.0},
-        _spike_row(open_price=150.0, close_price=135.0, volume=2_000.0),
-        {"Open": 136.0, "Close": 140.0, "Volume": 1_000.0},
-        {"Open": 140.0, "Close": 142.0, "Volume": 1_000.0},
+        _spike_row(open_price=150.0, high_price=155.0, close_price=135.0, volume=2_000.0),
+        {"Open": 136.0, "Close": 145.0, "Volume": 1_000.0},
+        {"Open": 145.0, "Close": 148.0, "Volume": 1_000.0},
     ]
     rows[nan_iloc][nan_col] = np.nan
     runner_df = _make_runner_df(rows)
@@ -135,24 +211,6 @@ def test_nan_values_do_not_trigger_false_positive_exit(nan_iloc, nan_col):
     confirmed = woo2.calculate_volume_spike_drop_confirmed(runner_df, valid_dates_mask)
 
     assert not confirmed.any()
-
-
-def test_recovered_first_spike_then_unrecovered_second_spike_confirms_at_second_t2():
-    rows = [
-        {"Open": 148.0, "Close": 150.0, "Volume": 1_000.0},  # iloc 0: sell_date
-        _spike_row(open_price=150.0, close_price=135.0, volume=2_000.0),  # iloc 1: T1
-        {"Open": 140.0, "Close": 152.0, "Volume": 1_000.0},  # iloc 2: T1+1 recovers (>150)
-        {"Open": 152.0, "Close": 155.0, "Volume": 1_000.0},  # iloc 3: T1+2
-        _spike_row(open_price=160.0, close_price=144.0, volume=2_000.0),  # iloc 4: T2
-        {"Open": 144.0, "Close": 150.0, "Volume": 1_000.0},  # iloc 5: T2+1 <= 160
-        {"Open": 150.0, "Close": 155.0, "Volume": 1_000.0},  # iloc 6: T2+2 <= 160 -> confirm
-    ]
-    runner_df = _make_runner_df(rows)
-    valid_dates_mask = runner_df.index > runner_df.index[0]
-
-    confirmed = woo2.calculate_volume_spike_drop_confirmed(runner_df, valid_dates_mask)
-
-    assert woo2._first_signal_date(confirmed) == runner_df.index[6]
 
 
 def _make_trade_dataset(post_tp_rows: list[dict]):
@@ -230,12 +288,28 @@ def _make_trade_dataset(post_tp_rows: list[dict]):
     return stock_df, index_df, index_df.copy()
 
 
-def test_buy_and_sell_exits_at_t2_close_when_spike_open_not_reclaimed():
+def test_buy_and_sell_exits_at_t1_when_t1_is_bearish():
     post_tp = [
-        _spike_row(open_price=140.0, close_price=125.0, volume=2_500.0),  # iloc 3: T
-        {"Open": 126.0, "Close": 130.0, "Volume": 1_000.0},  # iloc 4: T+1 <= 140
-        {"Open": 130.0, "Close": 132.0, "Volume": 1_000.0},  # iloc 5: T+2 <= 140 -> sell
-        {"Open": 132.0, "Close": 150.0, "Volume": 1_000.0},  # iloc 6: T+3
+        _spike_row(open_price=140.0, high_price=145.0, close_price=125.0, volume=2_500.0),  # iloc 3: T
+        {"Open": 126.0, "Close": 124.0, "Volume": 1_200.0},  # iloc 4: T+1 bearish -> early exit
+        {"Open": 124.0, "Close": 150.0, "Volume": 2_000.0},  # iloc 5: T+2
+    ]
+    stock_df, kospi_df, kosdaq_df = _make_trade_dataset(post_tp)
+
+    trades = woo2.buy_and_sell(stock_df, kospi_df, kosdaq_df)
+
+    assert len(trades) == 1
+    trade = trades.iloc[0]
+    assert trade["Full_Sell_Date"] == stock_df.index[4]
+    assert trade["Full_Sell_Price"] == pytest.approx(124.0)
+    assert trade["Full_Sell_Reason"] == "volume spike drop"
+
+
+def test_buy_and_sell_exits_at_t2_when_volume_sum_insufficient():
+    post_tp = [
+        _spike_row(open_price=140.0, high_price=145.0, close_price=125.0, volume=2_500.0),  # iloc 3: T
+        {"Open": 126.0, "Close": 136.0, "Volume": 1_000.0},  # iloc 4: T+1 bullish <= 145
+        {"Open": 136.0, "Close": 148.0, "Volume": 1_200.0},  # iloc 5: T+2 > 145, but vol sum 2200 <= 2500 -> sell
     ]
     stock_df, kospi_df, kosdaq_df = _make_trade_dataset(post_tp)
 
@@ -244,16 +318,16 @@ def test_buy_and_sell_exits_at_t2_close_when_spike_open_not_reclaimed():
     assert len(trades) == 1
     trade = trades.iloc[0]
     assert trade["Full_Sell_Date"] == stock_df.index[5]
-    assert trade["Full_Sell_Price"] == pytest.approx(132.0)
+    assert trade["Full_Sell_Price"] == pytest.approx(148.0)
     assert trade["Full_Sell_Reason"] == "volume spike drop"
 
 
-def test_buy_and_sell_holds_when_t1_or_t2_reclaims_spike_open():
+def test_buy_and_sell_holds_on_t2_cumulative_recovery():
     post_tp = [
-        _spike_row(open_price=140.0, close_price=125.0, volume=2_500.0),  # iloc 3: T
-        {"Open": 126.0, "Close": 135.0, "Volume": 1_000.0},  # iloc 4: T+1 <= 140
-        {"Open": 136.0, "Close": 141.0, "Volume": 1_000.0},  # iloc 5: T+2 > 140 -> hold!
-        {"Open": 141.0, "Close": 145.0, "Volume": 1_000.0},  # iloc 6: T+3
+        _spike_row(open_price=140.0, high_price=145.0, close_price=125.0, volume=2_500.0),  # iloc 3: T
+        {"Open": 126.0, "Close": 136.0, "Volume": 1_400.0},  # iloc 4: T+1 bullish <= 145
+        {"Open": 136.0, "Close": 148.0, "Volume": 1_300.0},  # iloc 5: T+2 bullish > 145 & vol 2700 > 2500 -> hold!
+        {"Open": 148.0, "Close": 152.0, "Volume": 1_000.0},  # iloc 6: T+3
     ]
     stock_df, kospi_df, kosdaq_df = _make_trade_dataset(post_tp)
 
@@ -267,9 +341,9 @@ def test_buy_and_sell_holds_when_t1_or_t2_reclaims_spike_open():
 
 def test_buy_and_sell_trailing_stop_during_grace_window_exits_immediately():
     post_tp = [
-        _spike_row(open_price=140.0, close_price=125.0, volume=2_500.0),  # iloc 3: T
-        {"Open": 120.0, "Close": 105.0, "Volume": 1_000.0},  # iloc 4: T+1 < trailing stop 108.2
-        {"Open": 105.0, "Close": 104.0, "Volume": 1_000.0},  # iloc 5: T+2
+        _spike_row(open_price=140.0, high_price=145.0, close_price=125.0, volume=2_500.0),  # iloc 3: T
+        {"Open": 100.0, "Close": 105.0, "Volume": 1_000.0},  # iloc 4: T+1 bullish, but Close < trailing stop 108.2
+        {"Open": 105.0, "Close": 150.0, "Volume": 2_000.0},  # iloc 5: T+2
     ]
     stock_df, kospi_df, kosdaq_df = _make_trade_dataset(post_tp)
 
@@ -284,9 +358,9 @@ def test_buy_and_sell_trailing_stop_during_grace_window_exits_immediately():
 
 def test_live_daily_find_sell_candidates_has_no_lookahead_bias():
     post_tp = [
-        _spike_row(open_price=140.0, close_price=125.0, volume=2_500.0),  # iloc 3: T
-        {"Open": 126.0, "Close": 130.0, "Volume": 1_000.0},  # iloc 4: T+1
-        {"Open": 130.0, "Close": 132.0, "Volume": 1_000.0},  # iloc 5: T+2
+        _spike_row(open_price=140.0, high_price=145.0, close_price=125.0, volume=2_500.0),  # iloc 3: T
+        {"Open": 126.0, "Close": 135.0, "Volume": 1_000.0},  # iloc 4: T+1 bullish <= 145
+        {"Open": 135.0, "Close": 142.0, "Volume": 1_000.0},  # iloc 5: T+2 <= 145 -> confirmed today
     ]
     full_stock, full_kospi, full_kosdaq = _make_trade_dataset(post_tp)
 
@@ -294,7 +368,7 @@ def test_live_daily_find_sell_candidates_has_no_lookahead_bias():
     t_trades = woo2.buy_and_sell(full_stock.iloc[:4].copy(), full_kospi.iloc[:4], full_kosdaq.iloc[:4])
     assert woo2.find_sell_candidates(t_trades, full_stock.index[3].date()).empty
 
-    # Day T+1: still in grace window, no sell candidate yet
+    # Day T+1: bullish recovery in progress, no sell candidate yet
     t1_trades = woo2.buy_and_sell(full_stock.iloc[:5].copy(), full_kospi.iloc[:5], full_kosdaq.iloc[:5])
     assert woo2.find_sell_candidates(t1_trades, full_stock.index[4].date()).empty
 
