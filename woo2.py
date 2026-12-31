@@ -7,6 +7,7 @@ from datetime import datetime
 from functools import partial
 
 import FinanceDataReader as fdr
+import numpy as np
 import pandas as pd
 import pandas_ta as ta
 from dotenv import load_dotenv
@@ -165,62 +166,81 @@ def _first_signal_date(mask):
 
 def calculate_volume_spike_drop_confirmed(runner_data, valid_dates_mask):
   """
-  거래량 실린 장대 음봉(volume_spike_drop) 발생일(T) 이후 2단계 회복 확인 로직(완전 벡터화):
+  거래량 실린 장대 음봉(volume_spike_drop) 발생일(T) 이후 2단계 회복 확인 로직(NumPy 완전 벡터화):
   - T+1 즉시 회복(리셋): T+1 양봉(Close > Open) & Close[T+1] > High[T] -> 경고 해제, T+2부터 정상 보유
   - T+1 조기 청산: T+1이 음봉/도지(Close <= Open) -> T+1 종가 즉시 청산
   - T+2 누적 회복: T+1 양봉이었으나 High[T] 미돌파 시, T+2 양봉 & Close[T+2] > High[T] &
     (Volume[T+1] + Volume[T+2] > Volume[T])이면 계속 보유, 미충족 시 T+2 종가 청산
   """
-  volume_spike_drop = (
-      (
-          (runner_data['Volume'] > runner_data['Volume'].shift(1) * 1.2) |
-          (runner_data['Volume'] > runner_data['Volume'].rolling(window=20).mean() * 1.5)
-      ) &
-      (runner_data['Change'] < -1 * BASE_RISK) &  # -8%
-      (runner_data['Close'] / runner_data['Open'] - 1 < -1 * BASE_RISK)  # -8%
+  vol = runner_data['Volume'].to_numpy(dtype=float, copy=False)
+  open_arr = runner_data['Open'].to_numpy(dtype=float, copy=False)
+  close_arr = runner_data['Close'].to_numpy(dtype=float, copy=False)
+  high_arr = runner_data['High'].to_numpy(dtype=float, copy=False)
+  change_arr = runner_data['Change'].to_numpy(dtype=float, copy=False)
+  valid_arr = np.asarray(valid_dates_mask, dtype=bool)
+  n = len(vol)
+
+  result = np.zeros(n, dtype=bool)
+  if n < 2:
+    return pd.Series(result, index=runner_data.index)
+
+  # 1. 거래량 실린 장대 음봉 (전일*1.2 또는 20일평균*1.5 초과 + Change < -8% + Close/Open - 1 < -8%)
+  vol_gt_prev = np.zeros(n, dtype=bool)
+  vol_gt_prev[1:] = vol[1:] > vol[:-1] * 1.2
+
+  vol_gt_ma20 = np.zeros(n, dtype=bool)
+  if n >= 20:
+    if not np.isnan(vol).any():
+      csum = np.empty(n + 1, dtype=float)
+      csum[0] = 0.0
+      np.cumsum(vol, out=csum[1:])
+      vol_gt_ma20[19:] = vol[19:] > ((csum[20:] - csum[:-20]) * (1.5 / 20.0))
+    else:
+      vol_ma20 = runner_data['Volume'].rolling(window=20).mean().to_numpy(dtype=float, copy=False)
+      vol_gt_ma20 = vol > vol_ma20 * 1.5
+
+  with np.errstate(divide='ignore', invalid='ignore'):
+    body_drop = (close_arr / open_arr - 1.0) < (-1.0 * BASE_RISK)
+
+  valid_spike = (vol_gt_prev | vol_gt_ma20) & (change_arr < (-1.0 * BASE_RISK)) & body_drop & valid_arr
+  if not valid_spike.any():
+    return pd.Series(result, index=runner_data.index)
+
+  # 2. T+1 조기 청산: T일 스파이크 발생 후 T+1이 양봉이 아니면(Close <= Open) T+2를 기다리지 않고 즉시 청산
+  result[1:] |= (
+      valid_spike[:-1] &
+      (~np.isnan(high_arr[:-1])) &
+      (close_arr[1:] <= open_arr[1:]) &
+      valid_arr[1:]
   )
 
-  valid_spike = volume_spike_drop & valid_dates_mask
-  open_s = runner_data['Open']
-  close_s = runner_data['Close']
-  high_s = runner_data['High']
-  volume_s = runner_data['Volume']
+  # 3. T+2 청산 확정: T+1이 양봉이었으나 High[T]를 못 넘긴 경우에만 T+2 누적 회복 여부 판정
+  if n >= 3:
+    spike_high = high_arr[:-2]
+    spike_vol = vol[:-2]
+    t1_extended = (close_arr[1:-1] > open_arr[1:-1]) & (close_arr[1:-1] <= spike_high)
+    t2_valid_data = (
+        (~np.isnan(spike_high)) &
+        (~np.isnan(spike_vol)) &
+        (~np.isnan(open_arr[2:])) &
+        (~np.isnan(close_arr[2:])) &
+        (~np.isnan(vol[1:-1])) &
+        (~np.isnan(vol[2:]))
+    )
+    t2_failed = (
+        (close_arr[2:] <= open_arr[2:]) |
+        (close_arr[2:] <= spike_high) |
+        ((vol[1:-1] + vol[2:]) <= spike_vol)
+    )
+    result[2:] |= (
+        valid_spike[:-2] &
+        t1_extended &
+        t2_valid_data &
+        t2_failed &
+        valid_arr[2:]
+    )
 
-  # T+1 조기 청산: T일 스파이크 발생 후 T+1이 양봉이 아니면(Close <= Open) T+2를 기다리지 않고 즉시 청산
-  exit_at_t1 = (
-      valid_spike.shift(1, fill_value=False) &
-      high_s.shift(1).notna() &
-      (close_s <= open_s)
-  )
-
-  # T+2 청산 확정: T+1이 양봉이었으나 High[T]를 못 넘긴 경우에만 T+2 누적 회복 여부 판정
-  spike_high = high_s.shift(2)
-  spike_volume = volume_s.shift(2)
-  t1_extended = (
-      (close_s.shift(1) > open_s.shift(1)) &
-      (close_s.shift(1) <= spike_high)
-  )
-  t2_valid_data = (
-      spike_high.notna() &
-      spike_volume.notna() &
-      open_s.notna() &
-      close_s.notna() &
-      volume_s.shift(1).notna() &
-      volume_s.notna()
-  )
-  t2_failed = (
-      (close_s <= open_s) |
-      (close_s <= spike_high) |
-      ((volume_s.shift(1) + volume_s) <= spike_volume)
-  )
-  exit_at_t2 = (
-      valid_spike.shift(2, fill_value=False) &
-      t1_extended &
-      t2_valid_data &
-      t2_failed
-  )
-
-  return (exit_at_t1 | exit_at_t2) & valid_dates_mask
+  return pd.Series(result, index=runner_data.index)
 
 
 def buy_and_sell(df, kospi_df, kosdaq_df):
