@@ -158,6 +158,35 @@ def buy_condition(df):
   return conditions
 
 
+def _first_signal_date(mask):
+  """불리언 마스크에서 최초로 True가 되는 인덱스를 반환합니다."""
+  return mask.idxmax() if mask.any() else None
+
+
+def calculate_volume_spike_drop_confirmed(runner_data, valid_dates_mask):
+  """
+  거래량 실린 장대 음봉(volume_spike_drop) 발생일(T) 이후 T+1, T+2 종가가
+  모두 T일 시가(Open[T])를 넘어서지 못했을 때 T+2 종가 청산을 확정합니다.
+  T+1 또는 T+2 중 하루라도 종가가 Open[T]를 초과하면 계속 보유합니다.
+  """
+  volume_spike_drop = (
+      (
+          (runner_data['Volume'] > runner_data['Volume'].shift(1) * 1.2) |
+          (runner_data['Volume'] > runner_data['Volume'].rolling(window=20).mean() * 1.5)
+      ) &
+      (runner_data['Change'] < -1 * BASE_RISK) &  # -8%
+      (runner_data['Close'] / runner_data['Open'] - 1 < -1 * BASE_RISK)  # -8%
+  )
+
+  spike_open = runner_data['Open'].shift(2)
+  return (
+      (volume_spike_drop & valid_dates_mask).shift(2, fill_value=False) &
+      (runner_data['Close'].shift(1) <= spike_open) &
+      (runner_data['Close'] <= spike_open) &
+      valid_dates_mask
+  )
+
+
 def buy_and_sell(df, kospi_df, kosdaq_df):
   # --- 추정 시가총액 및 순위 일괄 계산 ---
   # 각 종목의 가장 최근(마지막) 종가를 구합니다.
@@ -307,16 +336,13 @@ def buy_and_sell(df, kospi_df, kosdaq_df):
           trailing_stop_loss_price = buy_price * (1 + (BASE_RISK * 2) + TRADING_FEE) if is_market_weak else default_trailing_stop_loss_price # +16.2%
 
           # 2차 매도 (남은 물량 - Runner) 조건 탐색
-          runner_data = trade_data.loc[sell_date:].copy()
+          runner_data = trade_data.loc[sell_date:]
           if len(runner_data) > 1:
-            # 1. 거래량 실린 장대 음봉 (오닐식 청산)
-            volume_spike_drop = (
-                (
-                    (runner_data['Volume'] > runner_data['Volume'].shift(1) * 1.2) |
-                    (runner_data['Volume'] > runner_data['Volume'].rolling(window=20).mean() * 1.5)
-                ) &
-                (runner_data['Change'] < -1 * BASE_RISK) & # -8%
-                (runner_data['Close'] / runner_data['Open'] - 1 < -1 * BASE_RISK) # -8%
+            valid_dates_mask = runner_data.index > sell_date
+
+            # 1. 거래량 실린 장대 음봉 (오닐식 청산 - T+1, T+2 모두 T일 시가 미돌파 시 T+2 종가 청산)
+            volume_spike_drop_confirmed = calculate_volume_spike_drop_confirmed(
+                runner_data, valid_dates_mask
             )
 
             # 2. 추세 붕괴 확정
@@ -328,15 +354,11 @@ def buy_and_sell(df, kospi_df, kosdaq_df):
                 # (runner_data['Change'] < -0.01)
             )
 
-            valid_dates_mask = runner_data.index > sell_date
-
-            volume_spike_drop_sell_dates = runner_data[volume_spike_drop & valid_dates_mask]
-            trend_breakdown_confirm_sell_dates = runner_data[trend_breakdown_confirm & valid_dates_mask]
-            trailing_stop_sell_dates = runner_data[(runner_data['Close'] < trailing_stop_loss_price) & valid_dates_mask]
-
-            volume_spike_drop_sell_date = volume_spike_drop_sell_dates.index[0] if not volume_spike_drop_sell_dates.empty else None
-            trend_breakdown_confirm_sell_date = trend_breakdown_confirm_sell_dates.index[0] if not trend_breakdown_confirm_sell_dates.empty else None
-            trailing_stop_sell_date = trailing_stop_sell_dates.index[0] if not trailing_stop_sell_dates.empty else None
+            volume_spike_drop_sell_date = _first_signal_date(volume_spike_drop_confirmed)
+            trend_breakdown_confirm_sell_date = _first_signal_date(trend_breakdown_confirm & valid_dates_mask)
+            trailing_stop_sell_date = _first_signal_date(
+                (runner_data['Close'] < trailing_stop_loss_price) & valid_dates_mask
+            )
 
             # 발생한 날짜들 중 가장 빠른 날짜와 해당 조건 찾기
             valid_dates = [(d, 'trailing') for d in [trailing_stop_sell_date] if d is not None] + \
