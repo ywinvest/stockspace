@@ -6,6 +6,7 @@ from tinybird.datasources import (
     krx_daily_stocks,
     krx_daily_adjusted_stocks,
     krx_daily_indices,
+    krx_daily_stock_sectors,
 )
 
 from tinybird.pipes import (
@@ -18,6 +19,8 @@ from tinybird.pipes import (
     market_ranking_stocks,
     rs_leader_stocks,
     screen_stocks,
+    sector_overview,
+    sector_stocks,
 )
 
 # Load environment variables
@@ -28,6 +31,7 @@ tinybird = Tinybird({
         "krx_daily_stocks": krx_daily_stocks,
         "krx_daily_adjusted_stocks": krx_daily_adjusted_stocks,
         "krx_daily_indices": krx_daily_indices,
+        "krx_daily_stock_sectors": krx_daily_stock_sectors,
     },
     "pipes": {
         "top_rs_stocks": top_rs_stocks,
@@ -39,6 +43,8 @@ tinybird = Tinybird({
         "market_ranking_stocks": market_ranking_stocks,
         "rs_leader_stocks": rs_leader_stocks,
         "screen_stocks": screen_stocks,
+        "sector_overview": sector_overview,
+        "sector_stocks": sector_stocks,
     },
     "base_url": (os.getenv("TINYBIRD_API_URL") or "https://api.ap-east-1.aws.tinybird.co").rstrip("/"),
     "token": os.getenv("TINYBIRD_TOKEN"),

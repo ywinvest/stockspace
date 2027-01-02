@@ -60,6 +60,7 @@
     <!-- Shared Client-Side Table Sort & Page Controllers (must load before Alpine.js) -->
     <script defer src="/static/js/table_sort.js"></script>
     <script defer src="/static/js/page_controllers.js"></script>
+    <script defer src="/static/js/sector_treemap.js"></script>
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script defer src="/static/js/mobile_pager.js"></script>
@@ -314,9 +315,11 @@
 
                             <!-- 섹터 -->
                             <a href="/sector"
-                               class="flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors {% if '/sector' in request.url.path %}bg-base-200 text-base-content font-bold{% else %}text-base-content/80 opacity-70 hover:opacity-100 hover:bg-base-200/70 hover:text-base-content{% endif %}">
-                                <span>섹터</span>
-                                <span class="px-1.5 py-0.5 leading-none rounded-full text-[9px] font-bold tracking-tight bg-base-200 border border-base-300 text-base-content/65">Soon</span>
+                               class="flex items-center gap-1 px-3 py-2 rounded-lg transition-colors {% if '/sector' in request.url.path %}bg-base-200 text-base-content font-bold{% else %}text-base-content/80 hover:bg-base-200/70 hover:text-base-content{% endif %}">
+                                <span class="inline-flex items-start gap-0.5">
+                                    <span>섹터</span>
+                                    {{ menu_badge('sector') }}
+                                </span>
                             </a>
 
                             <!-- 전략 -->
@@ -384,7 +387,7 @@
                          class="relative flex-1 min-w-0 flex overflow-x-auto scrollbar-hide -mb-px">
                         <div class="relative inline-flex items-stretch gap-6 whitespace-nowrap pr-1">
                             {% for tab in mobile_tabs %}
-                            <a href="{{ tab.href }}{{ '?date=' + date if (date and tab.domain in ['market', 'stock']) else '' }}"
+                            <a href="{{ tab.href }}{{ '?date=' + date if (date and tab.domain in ['market', 'stock', 'sector']) else '' }}"
                                data-pager-tab="{{ tab.key }}"
                                data-pager-index="{{ loop.index0 }}"
                                data-pager-href="{{ tab.href }}"
@@ -405,7 +408,7 @@
                     </nav>
 
                     <div id="mobile-date-wrapper"
-                         class="shrink-0 items-center py-1.5 w-[112px] {% if active_domain in ['sector', 'strategy'] %}hidden{% else %}flex{% endif %}">
+                         class="shrink-0 items-center py-1.5 w-[112px] {% if active_domain in ['strategy'] %}hidden{% else %}flex{% endif %}">
                         <input type="date"
                                id="mobile-date-input"
                                name="date"
@@ -471,11 +474,8 @@
                 </a>
                 <a href="/sector"
                    data-dock-domain="sector"
-                   class="dock-coming-soon {% if '/sector' in request.url.path %}dock-active text-primary{% endif %}">
-                    <span class="relative inline-flex">
-                        {{ icon('sector', 'w-6 h-6', fill_cls='dock-icon-fill') }}
-                        <span class="pointer-events-none absolute -top-1 -right-4 px-1 leading-[13px] rounded-full text-[8px] font-bold tracking-tight bg-base-100 border border-base-300 text-base-content/70">Soon</span>
-                    </span>
+                   class="{% if '/sector' in request.url.path %}dock-active text-primary{% endif %}">
+                    {{ icon('sector', 'w-6 h-6', fill_cls='dock-icon-fill') }}
                     <span class="dock-label text-[10px]">섹터</span>
                 </a>
                 <a href="/strategy"

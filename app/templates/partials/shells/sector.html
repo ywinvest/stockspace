@@ -1,4 +1,18 @@
-{% set coming_soon_icon = 'sector' %}
-{% set coming_soon_title = '섹터 분석' %}
-{% set coming_soon_description = '업종·테마별 자금 흐름과 주도 섹터 강도 분석 기능을 준비하고 있습니다.' %}
-{% include 'partials/_coming_soon.html' %}
+<div class="relative min-h-[360px]">
+    <div id="sector-loading"
+         x-data
+         @htmx:after-settle.window="if ($event.detail.target && $event.detail.target.id === 'sector-overview-container') $el.classList.remove('initial-loading')"
+         class="htmx-indicator initial-loading absolute inset-0 z-30 flex flex-col items-center justify-start bg-base-200/75 backdrop-blur-sm rounded-xl">
+        <div class="sticky top-48 py-16">
+            <span class="loading loading-spinner loading-lg text-primary"></span>
+        </div>
+    </div>
+
+    <div id="sector-overview-container"
+         class="w-full"
+         hx-get="/partials/sectors/overview{{ '?date=' + date if date else '' }}"
+         hx-trigger="load"
+         hx-indicator="#sector-loading"
+         hx-disinherit="hx-indicator">
+    </div>
+</div>

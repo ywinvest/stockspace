@@ -15,6 +15,7 @@ MENU_BADGES: dict[str, str] = {
     "rs": "U",
     "new_highs": "N",
     "screener": "N",
+    "sector": "N",
 }
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))

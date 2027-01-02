@@ -61,3 +61,7 @@ jobs:
       - name: 4. Backfill Discrepant Adjusted Stocks (backfill_krx_adjusted_stocks.py)
         run: |
           python scripts/backfill_krx_adjusted_stocks.py $DATE_OPT
+
+      - name: 5. Ingest WICS Stock Sectors (ingest_daily_krx_sectors.py)
+        run: |
+          python scripts/ingest_daily_krx_sectors.py $DATE_OPT
