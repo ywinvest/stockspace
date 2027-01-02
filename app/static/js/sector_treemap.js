@@ -274,7 +274,8 @@
             sectors: payload?.sectors || [],
             industries: payload?.industries || [],
 
-            sizeMetric: 'marcap',        // 'marcap' | 'amount'
+            viewMode: 'card',             // 'card' (default) | 'heatmap'
+            sizeMetric: 'amount',         // 'amount' (거래대금) | 'marcap' (시가총액)
             colorMetric: 'changes_ratio', // 'changes_ratio' | 'avg_rs'
             mobileZoomSector: '',
             selectedSectorChip: '',
@@ -296,16 +297,18 @@
 
             _resizeObs: null,
             _themeObs: null,
+            _measureFn: null,
 
             init() {
                 const measure = () => {
                     this.isMobile = window.innerWidth < MOBILE_BREAKPOINT;
                     const el = this.$refs.treemapCanvas;
-                    if (el) {
+                    if (el && el.clientWidth > 0 && el.clientHeight > 0) {
                         this.containerW = el.clientWidth;
                         this.containerH = el.clientHeight;
                     }
                 };
+                this._measureFn = measure;
                 this.$nextTick(measure);
 
                 if (typeof ResizeObserver !== 'undefined' && this.$refs.treemapCanvas) {
@@ -330,12 +333,55 @@
                 if (this._themeObs) this._themeObs.disconnect();
             },
 
+            setViewMode(mode) {
+                if (this.viewMode === mode) return;
+                this.viewMode = mode;
+                this.hovered = null;
+                if (mode === 'heatmap') {
+                    this.$nextTick(() => {
+                        if (this._measureFn) this._measureFn();
+                        if (typeof ResizeObserver !== 'undefined' && this.$refs.treemapCanvas && !this._resizeObs) {
+                            this._resizeObs = new ResizeObserver(this._measureFn);
+                            this._resizeObs.observe(this.$refs.treemapCanvas);
+                        }
+                    });
+                }
+            },
+
             setSizeMetric(metric) {
                 this.sizeMetric = metric;
             },
 
             setColorMetric(metric) {
                 this.colorMetric = metric;
+            },
+
+            get cardIndustries() {
+                const key = this.sizeMetric === 'marcap' ? 'total_marcap' : 'total_amount';
+                return [...this.industries].sort((a, b) => (Number(b[key]) || 0) - (Number(a[key]) || 0));
+            },
+
+            cardBarColor(ind) {
+                const val = this.colorMetric === 'avg_rs' ? ind.avg_rs : ind.weighted_changes_ratio;
+                return getTilePalette(this.colorMetric, val, this.dark).bg;
+            },
+
+            cardBgTint(ind) {
+                if (this.colorMetric === 'avg_rs') {
+                    if (ind.avg_rs >= 65) return 'bg-error/[0.06] border-error/25';
+                    if (ind.avg_rs >= 55) return 'bg-warning/[0.06] border-warning/25';
+                    return 'bg-base-100 border-base-200';
+                }
+                if (ind.weighted_changes_ratio >= 0.35) return 'bg-error/[0.06] border-error/25';
+                if (ind.weighted_changes_ratio <= -0.35) return 'bg-info/[0.06] border-info/25';
+                return 'bg-base-100 border-base-200';
+            },
+
+            cardLeaderText(ind) {
+                const tops = ind.top_stocks || [];
+                if (!tops.length) return `${ind.stock_count}종목`;
+                const rest = Math.max(0, (Number(ind.stock_count) || 0) - 1);
+                return rest > 0 ? `${tops[0].name} 외 ${rest}` : tops[0].name;
             },
 
             get zoomedSectorObj() {

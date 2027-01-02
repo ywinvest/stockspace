@@ -7,13 +7,32 @@
 <div class="space-y-4 sm:space-y-5"
      x-data='sectorDashboard({{ treemap_payload | tojson }})'>
 
-    <!-- 1. Interactive Hierarchical Squarified Treemap (Hero at Top) -->
+    <!-- 1. Sector Card Grid (Default) & Interactive Treemap Heatmap -->
     <section class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-base-200 rounded-none md:rounded-xl shadow-none md:shadow-md overflow-hidden">
-        <!-- Treemap Toolbar -->
+        <!-- Toolbar -->
         <div class="px-4 sm:px-5 py-3 border-b border-base-200 flex flex-wrap items-center justify-between gap-2.5">
-            <div class="flex items-center gap-2 min-w-0">
-                <h2 class="text-sm sm:text-base font-extrabold text-base-content tracking-tight">섹터 히트맵</h2>
-                <template x-if="isMobile && zoomedSectorObj">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <!-- View Mode Toggle: 카드 (default) | 히트맵 -->
+                <div class="inline-flex items-center rounded-lg bg-base-200 p-0.5 text-xs font-semibold" role="tablist" aria-label="보기 방식">
+                    <button type="button"
+                            role="tab"
+                            :aria-selected="viewMode === 'card'"
+                            @click="setViewMode('card')"
+                            class="px-3 py-1 rounded-md transition-all cursor-pointer"
+                            :class="viewMode === 'card' ? 'bg-base-100 text-base-content shadow-xs font-extrabold' : 'text-base-content/60 hover:text-base-content'">
+                        카드
+                    </button>
+                    <button type="button"
+                            role="tab"
+                            :aria-selected="viewMode === 'heatmap'"
+                            @click="setViewMode('heatmap')"
+                            class="px-3 py-1 rounded-md transition-all cursor-pointer"
+                            :class="viewMode === 'heatmap' ? 'bg-base-100 text-base-content shadow-xs font-extrabold' : 'text-base-content/60 hover:text-base-content'">
+                        히트맵
+                    </button>
+                </div>
+
+                <template x-if="viewMode === 'heatmap' && isMobile && zoomedSectorObj">
                     <div class="flex items-center gap-1 text-xs font-semibold">
                         <button type="button"
                                 @click="resetMobileZoom()"
@@ -22,29 +41,26 @@
                         <span class="text-base-content font-bold" x-text="zoomedSectorObj.sector_name"></span>
                     </div>
                 </template>
-                <template x-if="!isMobile">
-                    <span class="text-xs text-base-content/50">산업군 클릭 시 소속 종목 드릴다운</span>
-                </template>
             </div>
 
-            <!-- Dual-Axis Controls (Size & Color) -->
+            <!-- Dual-Axis Controls (Size/Sort & Color) -->
             <div class="flex flex-wrap items-center gap-2">
-                <div class="inline-flex items-center rounded-lg bg-base-200 p-0.5 text-xs font-semibold" role="group" aria-label="타일 크기 기준">
-                    <button type="button"
-                            @click="setSizeMetric('marcap')"
-                            class="px-2.5 py-1 rounded-md transition-all cursor-pointer"
-                            :class="sizeMetric === 'marcap' ? 'bg-base-100 text-base-content shadow-xs font-bold' : 'text-base-content/60 hover:text-base-content'">
-                        시가총액
-                    </button>
+                <div class="inline-flex items-center rounded-lg bg-base-200 p-0.5 text-xs font-semibold" role="group" aria-label="규모 기준">
                     <button type="button"
                             @click="setSizeMetric('amount')"
                             class="px-2.5 py-1 rounded-md transition-all cursor-pointer"
                             :class="sizeMetric === 'amount' ? 'bg-base-100 text-base-content shadow-xs font-bold' : 'text-base-content/60 hover:text-base-content'">
                         거래대금
                     </button>
+                    <button type="button"
+                            @click="setSizeMetric('marcap')"
+                            class="px-2.5 py-1 rounded-md transition-all cursor-pointer"
+                            :class="sizeMetric === 'marcap' ? 'bg-base-100 text-base-content shadow-xs font-bold' : 'text-base-content/60 hover:text-base-content'">
+                        시가총액
+                    </button>
                 </div>
 
-                <div class="inline-flex items-center rounded-lg bg-base-200 p-0.5 text-xs font-semibold" role="group" aria-label="타일 색상 기준">
+                <div class="inline-flex items-center rounded-lg bg-base-200 p-0.5 text-xs font-semibold" role="group" aria-label="색상 기준">
                     <button type="button"
                             @click="setColorMetric('changes_ratio')"
                             class="px-2.5 py-1 rounded-md transition-all cursor-pointer"
@@ -61,8 +77,55 @@
             </div>
         </div>
 
-        <!-- Treemap Canvas -->
-        <div class="p-2.5 sm:p-3.5 bg-base-200/40">
+        <!-- Card Grid View (Default) -->
+        <div x-show="viewMode === 'card'" class="p-3 sm:p-4 bg-base-200/35">
+            <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5">
+                <template x-for="ind in cardIndustries" :key="'card-' + ind.industry_code">
+                    <button type="button"
+                            @click="selectIndustry(ind)"
+                            :title="`${ind.sector_name} > ${ind.industry_name}`"
+                            class="relative overflow-hidden rounded-xl border text-left p-2.5 sm:p-3 transition-all hover:shadow-md active:scale-[0.98] cursor-pointer flex flex-col justify-between min-h-[104px] sm:min-h-[112px]"
+                            :class="[
+                                cardBgTint(ind),
+                                activeIndustryCode === ind.industry_code ? 'ring-2 ring-primary shadow-md' : ''
+                            ]">
+                        <!-- Left Performance Accent Bar -->
+                        <span aria-hidden="true"
+                              class="absolute left-0 top-0 bottom-0 w-[3.5px]"
+                              :style="`background-color:${cardBarColor(ind)};`"></span>
+
+                        <div class="pl-1 space-y-0.5 min-w-0">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs sm:text-[13px] font-extrabold text-base-content truncate"
+                                      x-text="ind.industry_name"></span>
+                                <span class="text-[10px] text-base-content/40 shrink-0" aria-hidden="true">▸</span>
+                            </div>
+                            <div class="font-mono text-[11px] font-semibold text-base-content/65 truncate"
+                                 x-text="sizeMetric === 'marcap' ? ind.marcap_formatted : ind.amount_formatted"></div>
+                            <div class="text-[10px] sm:text-[11px] text-base-content/50 truncate"
+                                 x-text="cardLeaderText(ind)"></div>
+                        </div>
+
+                        <div class="pl-1 pt-2 flex items-baseline justify-between gap-1">
+                            <span class="font-mono text-sm sm:text-base font-extrabold leading-none"
+                                  :class="colorMetric === 'avg_rs'
+                                      ? 'text-primary'
+                                      : (ind.weighted_changes_ratio > 0 ? 'text-error' : (ind.weighted_changes_ratio < 0 ? 'text-info' : 'text-base-content/60'))"
+                                  x-text="colorMetric === 'avg_rs' ? ('RS ' + ind.avg_rs.toFixed(1)) : fmtPct(ind.weighted_changes_ratio)"></span>
+                            <span class="font-mono text-[10px] font-semibold text-base-content/50 shrink-0 hidden sm:inline"
+                                  x-text="colorMetric === 'avg_rs' ? fmtPct(ind.weighted_changes_ratio) : ('RS ' + ind.avg_rs.toFixed(0))"></span>
+                        </div>
+                    </button>
+                </template>
+            </div>
+            <div class="mt-2.5 flex items-center justify-between text-[11px] text-base-content/55 px-1">
+                <span>카드 클릭 시 소속 종목 드릴다운</span>
+                <span class="font-mono">총 {{ summary.total_stocks }}종목</span>
+            </div>
+        </div>
+
+        <!-- Treemap Heatmap View -->
+        <div x-show="viewMode === 'heatmap'" x-cloak class="p-2.5 sm:p-3.5 bg-base-200/40">
             <div x-ref="treemapCanvas"
                  class="relative w-full h-[340px] sm:h-[460px] lg:h-[520px] select-none overflow-hidden rounded-lg"
                  @mouseleave="hideTooltip()">

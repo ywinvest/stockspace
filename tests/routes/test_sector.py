@@ -69,7 +69,8 @@ def test_sector_overview_partial_populated_and_empty(client, monkeypatch):
     assert res_latest.headers["cache-control"] == LATEST_PARTIAL_CACHE_HEADERS["Cache-Control"]
     _assert_partial_purity(res_latest.text)
     assert "반도체와반도체장비" in res_latest.text
-    assert "섹터 히트맵" in res_latest.text
+    assert "카드" in res_latest.text
+    assert "히트맵" in res_latest.text
 
     res_dated = client.get("/partials/sectors/overview?date=2026-12-30&market=KOSPI")
     assert res_dated.status_code == 200
