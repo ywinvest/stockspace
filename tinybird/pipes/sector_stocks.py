@@ -56,8 +56,6 @@ sector_stocks = define_endpoint(
                             amount
                         FROM krx_daily_stocks
                         WHERE date = {{Date(target_date)}}
-                          AND NOT match(name, '.*스팩.*')
-                          AND NOT match(code, '.*[579KLMNO]$')
                         {% if defined(market_name) and market_name != 'ALL' and market_name != '' %}
                           AND market LIKE concat('%', {{String(market_name)}}, '%')
                         {% end %}

@@ -40,11 +40,14 @@ sector_overview = define_endpoint(
                             close,
                             changes_ratio,
                             marcap,
-                            amount
+                            amount,
+                            toUInt8(
+                                NOT match(name, '.*스팩.*')
+                                AND NOT match(code, '.*[579KLMNO]$')
+                                AND market != 'KONEX'
+                            ) AS is_common
                         FROM krx_daily_stocks
                         WHERE date = {{Date(target_date)}}
-                          AND NOT match(name, '.*스팩.*')
-                          AND NOT match(code, '.*[579KLMNO]$')
                         {% if defined(market_name) and market_name != 'ALL' and market_name != '' %}
                           AND market LIKE concat('%', {{String(market_name)}}, '%')
                         {% end %}
@@ -81,6 +84,7 @@ sector_overview = define_endpoint(
                             s.changes_ratio AS changes_ratio,
                             s.marcap AS marcap,
                             s.amount AS amount,
+                            s.is_common AS is_common,
                             coalesce(a.rs, 0) AS rs,
                             coalesce(a.prev_high_52w, 0) AS prev_high_52w
                         FROM base_sectors sec
@@ -114,10 +118,10 @@ sector_overview = define_endpoint(
                             ) AS weighted_changes_ratio,
                             toFloat32(avg(changes_ratio)) AS avg_changes_ratio,
                             toFloat32(
-                                if(countIf(rs > 0) > 0, avgIf(rs, rs > 0), 0.0)
+                                if(countIf(is_common = 1 AND rs > 0) > 0, avgIf(rs, is_common = 1 AND rs > 0), 0.0)
                             ) AS avg_rs,
-                            toInt32(countIf(rs >= 80)) AS rs_80_plus_count,
-                            toInt32(countIf(amount > 0 AND prev_high_52w > 0 AND close > prev_high_52w)) AS new_high_52w_count,
+                            toInt32(countIf(is_common = 1 AND rs >= 80)) AS rs_80_plus_count,
+                            toInt32(countIf(is_common = 1 AND amount > 0 AND prev_high_52w > 0 AND close > prev_high_52w)) AS new_high_52w_count,
                             toInt32(countIf(changes_ratio > 0)) AS advancing_count,
                             toInt32(countIf(changes_ratio = 0)) AS unchanged_count,
                             toInt32(countIf(changes_ratio < 0)) AS declining_count,

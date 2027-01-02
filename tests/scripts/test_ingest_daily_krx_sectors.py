@@ -78,13 +78,15 @@ def test_fetch_and_process_wics_sectors_normalizes_and_deduplicates():
         session=mock_session,
         industry_codes=("G4530", "G2510"),
         industry_map={
-            "005930": ("278", "반도체와반도체장비"),
-            "005380": ("273", "자동차"),
+            "005930": ("278", "반도체와반도체장비", "삼성전자"),
+            "005935": ("278", "반도체와반도체장비", "삼성전자우"),
+            "005380": ("273", "자동차", "현대차"),
+            "999999": ("25", "기타", "스팩ETF"),
         },
     )
 
     assert list(df.columns) == mod.REQUIRED_COLUMNS
-    assert len(df) == 2
+    assert len(df) == 3
     assert df.loc[0, "date"] == "2026-12-30"
     assert df.loc[0, "source"] == "wics"
     assert df.loc[0, "code"] == "005930"
@@ -95,10 +97,18 @@ def test_fetch_and_process_wics_sectors_normalizes_and_deduplicates():
     assert df.loc[1, "industry_group_code"] == "G2510"
     assert df.loc[1, "industry_code"] == "273"
     assert df.loc[1, "industry_name"] == "자동차"
+    # Backfilled preferred stock inherits Level 1/2 parent from industry_code 278 with wgt=0.0
+    assert df.loc[2, "code"] == "005935"
+    assert df.loc[2, "name"] == "삼성전자우"
+    assert df.loc[2, "sector_code"] == "G45"
+    assert df.loc[2, "industry_group_code"] == "G4530"
+    assert df.loc[2, "industry_code"] == "278"
+    assert df.loc[2, "wgt"] == 0.0
+    assert "999999" not in set(df["code"])
     assert df["wgt"].dtype == "float32"
 
 
-def test_fetch_naver_industry_map_parses_groups_and_stocks():
+def test_fetch_naver_industry_map_parses_groups_and_skips_etc():
     mock_session = MagicMock()
 
     def fake_get(url, params, headers, timeout):
@@ -109,6 +119,7 @@ def test_fetch_naver_industry_map_parses_groups_and_stocks():
             resp.json.return_value = {
                 "groups": [
                     {"no": 285, "name": "방송과엔터테인먼트"},
+                    {"no": 25, "name": "기타"},
                 ]
             }
         else:
@@ -122,7 +133,7 @@ def test_fetch_naver_industry_map_parses_groups_and_stocks():
     mock_session.get.side_effect = fake_get
 
     mapping = mod.fetch_naver_industry_map(session=mock_session, max_workers=1)
-    assert mapping == {"352820": ("285", "방송과엔터테인먼트")}
+    assert mapping == {"352820": ("285", "방송과엔터테인먼트", "하이브")}
 
 
 def test_fetch_and_process_wics_sectors_raises_on_empty_source():

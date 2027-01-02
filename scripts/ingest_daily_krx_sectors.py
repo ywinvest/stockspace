@@ -111,19 +111,25 @@ def fetch_wics_industry_components(
     return payload.get("list") or []
 
 
+NAVER_EXCLUDED_INDUSTRY_NOS = frozenset({"25"})  # [25] 기타 (ETFs, ETNs, SPACs)
+NAVER_PARENT_FALLBACKS: dict[str, tuple[str, str, str, str]] = {
+    "332": ("G25", "경기관련소비재", "G2520", "내구소비재와의류"),  # 문구류
+}
+
+
 def _fetch_naver_industry_stocks(
     industry_no: str,
     industry_name: str,
     session: requests.Session | None = None,
-) -> list[tuple[str, str, str]]:
-    """Fetch all constituent stock codes for one Naver Finance industry (WICS Level 3)."""
+) -> list[tuple[str, str, str, str]]:
+    """Fetch all constituent stocks (code, stock_name, industry_no, industry_name) for one Naver industry."""
     sess = session or create_retry_session(
         allowed_methods=["GET"],
         status_forcelist=(429, 500, 502, 503, 504),
         total=3,
         backoff_factor=1.0,
     )
-    results: list[tuple[str, str, str]] = []
+    results: list[tuple[str, str, str, str]] = []
     page = 1
     page_size = 100
     while True:
@@ -140,8 +146,9 @@ def _fetch_naver_industry_stocks(
         stocks = payload.get("stocks") or []
         for st in stocks:
             code = str(st.get("itemCode") or "").strip()
+            stock_name = str(st.get("stockName") or "").strip()
             if code:
-                results.append((code, industry_no, industry_name))
+                results.append((code, stock_name, industry_no, industry_name))
         if len(stocks) < page_size:
             break
         page += 1
@@ -151,8 +158,8 @@ def _fetch_naver_industry_stocks(
 def fetch_naver_industry_map(
     session: requests.Session | None = None,
     max_workers: int = 4,
-) -> dict[str, tuple[str, str]]:
-    """Fetch Naver Finance 79 industries (WICS Level 3) as {code: (no, name)}."""
+) -> dict[str, tuple[str, str, str]]:
+    """Fetch Naver Finance 78 industrial categories (excluding [25] 기타) as {code: (no, ind_name, stock_name)}."""
     sess = session or create_retry_session(
         allowed_methods=["GET"],
         status_forcelist=(429, 500, 502, 503, 504),
@@ -169,9 +176,14 @@ def fetch_naver_industry_map(
         timeout=15,
     )
     list_resp.raise_for_status()
-    groups = list_resp.json().get("groups") or []
+    raw_groups = list_resp.json().get("groups") or []
+    groups = [
+        g
+        for g in raw_groups
+        if str(g.get("no") or "").strip() not in NAVER_EXCLUDED_INDUSTRY_NOS
+    ]
 
-    mapping: dict[str, tuple[str, str]] = {}
+    mapping: dict[str, tuple[str, str, str]] = {}
     if not groups:
         return mapping
 
@@ -181,10 +193,10 @@ def fetch_naver_industry_map(
             name_str = str(g.get("name") or "").strip()
             if not no_str or not name_str:
                 continue
-            for code, ind_no, ind_name in _fetch_naver_industry_stocks(no_str, name_str, session=sess):
-                mapping.setdefault(code, (ind_no, ind_name))
+            for code, stock_name, ind_no, ind_name in _fetch_naver_industry_stocks(no_str, name_str, session=sess):
+                mapping.setdefault(code, (ind_no, ind_name, stock_name))
     else:
-        def _worker(g: dict) -> list[tuple[str, str, str]]:
+        def _worker(g: dict) -> list[tuple[str, str, str, str]]:
             no_str = str(g.get("no") or "").strip()
             name_str = str(g.get("name") or "").strip()
             if not no_str or not name_str:
@@ -193,8 +205,8 @@ def fetch_naver_industry_map(
 
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             for items in executor.map(_worker, groups):
-                for code, ind_no, ind_name in items:
-                    mapping.setdefault(code, (ind_no, ind_name))
+                for code, stock_name, ind_no, ind_name in items:
+                    mapping.setdefault(code, (ind_no, ind_name, stock_name))
 
     print(
         f"  -> Mapped {len(mapping):,} stock codes across {len(groups)} Naver industries "
@@ -208,10 +220,10 @@ def fetch_and_process_wics_sectors(
     target_date: str,
     session: requests.Session | None = None,
     industry_codes: tuple[str, ...] = WICS_INDUSTRY_CODES,
-    industry_map: dict[str, tuple[str, str]] | None = None,
+    industry_map: dict[str, tuple[str, ...]] | None = None,
     include_naver_industry: bool = True,
 ) -> pd.DataFrame:
-    """Fetch WICS Level 1/2 (Sector/Industry Group) and enrich with Naver Level 3 (Industry)."""
+    """Fetch WICS Level 1/2 (Sector/Industry Group), enrich with Naver Level 3 (Industry), and backfill non-WICS stocks."""
     dt_compact = target_date.replace("-", "")
     sess = session or create_retry_session(
         allowed_methods=["GET"],
@@ -289,14 +301,72 @@ def fetch_and_process_wics_sectors(
     df["industry_name"] = df["code"].map(lambda c: industry_map.get(c, ("", ""))[1]).astype(str)
     df["wgt"] = pd.to_numeric(df["wgt"], errors="coerce").fillna(0.0).astype("float32")
 
-    df = df[REQUIRED_COLUMNS].reset_index(drop=True)
+    # Build 1:1 parent mapping (industry_code -> sector & industry_group) to backfill non-WICS stocks
+    # (preferred shares, foreign/Reg.S stocks, KONEX, newly listed/halted stocks).
+    parent_df = (
+        df.loc[
+            df["industry_code"] != "",
+            ["industry_code", "sector_code", "sector_name", "industry_group_code", "industry_group_name"],
+        ]
+        .drop_duplicates(subset=["industry_code"], keep="first")
+    )
+    industry_to_parent: dict[str, tuple[str, str, str, str]] = {
+        **NAVER_PARENT_FALLBACKS,
+        **{
+            rec["industry_code"]: (
+                rec["sector_code"],
+                rec["sector_name"],
+                rec["industry_group_code"],
+                rec["industry_group_name"],
+            )
+            for rec in parent_df.to_dict(orient="records")
+        },
+    }
+
+    existing_codes = set(df["code"])
+    backfill_rows: list[dict] = []
+    for code, entry in industry_map.items():
+        if code in existing_codes or not code:
+            continue
+        ind_no = str(entry[0]).strip()
+        ind_name = str(entry[1]).strip()
+        stock_name = str(entry[2]).strip() if len(entry) >= 3 else ""
+        if not ind_no or ind_no in NAVER_EXCLUDED_INDUSTRY_NOS:
+            continue
+        parent = industry_to_parent.get(ind_no)
+        if not parent:
+            continue
+        sec_code, sec_name, ig_code, ig_name = parent
+        backfill_rows.append(
+            {
+                "date": target_date,
+                "code": code,
+                "name": stock_name,
+                "source": SOURCE_NAME,
+                "sector_code": sec_code,
+                "sector_name": sec_name,
+                "industry_group_code": ig_code,
+                "industry_group_name": ig_name,
+                "industry_code": ind_no,
+                "industry_name": ind_name,
+                "wgt": 0.0,
+            }
+        )
+
+    if backfill_rows:
+        backfill_df = pd.DataFrame(backfill_rows)
+        backfill_df["wgt"] = backfill_df["wgt"].astype("float32")
+        df = pd.concat([df[REQUIRED_COLUMNS], backfill_df[REQUIRED_COLUMNS]], ignore_index=True)
+    else:
+        df = df[REQUIRED_COLUMNS].reset_index(drop=True)
+
     sector_cnt = df["sector_code"].nunique()
     group_cnt = df["industry_group_code"].nunique()
     ind_matched = int((df["industry_code"] != "").sum())
     ind_cnt = int(df.loc[df["industry_code"] != "", "industry_code"].nunique())
     print(
-        f"  -> Processed {len(df):,} stocks across {sector_cnt} sectors, "
-        f"{group_cnt} industry groups, and {ind_cnt} industries "
+        f"  -> Processed {len(df):,} stocks ({len(existing_codes):,} WICS + {len(backfill_rows):,} Naver backfill) "
+        f"across {sector_cnt} sectors, {group_cnt} industry groups, and {ind_cnt} industries "
         f"({ind_matched:,}/{len(df):,} matched) in {time.time() - t0:.2f}s.",
         flush=True,
     )
