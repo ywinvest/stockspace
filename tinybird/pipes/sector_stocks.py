@@ -4,10 +4,11 @@ from tinybird.tokens import app_token
 sector_stocks = define_endpoint(
     "sector_stocks",
     {
-        "description": "Fetch constituent stocks for a specific WICS industry group or sector on a given date.",
+        "description": "Fetch constituent stocks for a specific WICS industry group, industry, or sector on a given date.",
         "params": {
             "target_date": p.date().describe("The trading date (YYYY-MM-DD) to query stocks for"),
-            "industry_code": p.string().optional("").describe("Optional WICS industry group code (e.g. G4530)"),
+            "industry_group_code": p.string().optional("").describe("Optional WICS industry group code (e.g. G4530)"),
+            "industry_code": p.string().optional("").describe("Optional WICS Level 3 industry code (e.g. 278)"),
             "sector_code": p.string().optional("").describe("Optional WICS sector code (e.g. G45)"),
             "market_name": p.string().optional("ALL").describe("Market filter: ALL, KOSPI, or KOSDAQ"),
             "limit": p.int32().optional(250).describe("Maximum number of stocks to return"),
@@ -21,6 +22,8 @@ sector_stocks = define_endpoint(
                             code,
                             sector_code,
                             sector_name,
+                            industry_group_code,
+                            industry_group_name,
                             industry_code,
                             industry_name,
                             wgt
@@ -29,6 +32,8 @@ sector_stocks = define_endpoint(
                           AND source = 'wics'
                         {% if defined(industry_code) and industry_code != '' %}
                           AND industry_code = {{String(industry_code)}}
+                        {% elif defined(industry_group_code) and industry_group_code != '' %}
+                          AND industry_group_code = {{String(industry_group_code)}}
                         {% elif defined(sector_code) and sector_code != '' %}
                           AND sector_code = {{String(sector_code)}}
                         {% end %}
@@ -87,6 +92,8 @@ sector_stocks = define_endpoint(
                             s.market AS market,
                             sec.sector_code AS sector_code,
                             sec.sector_name AS sector_name,
+                            sec.industry_group_code AS industry_group_code,
+                            sec.industry_group_name AS industry_group_name,
                             sec.industry_code AS industry_code,
                             sec.industry_name AS industry_name,
                             sec.wgt AS wgt,
@@ -120,6 +127,8 @@ sector_stocks = define_endpoint(
             "market": t.string(),
             "sector_code": t.string(),
             "sector_name": t.string(),
+            "industry_group_code": t.string(),
+            "industry_group_name": t.string(),
             "industry_code": t.string(),
             "industry_name": t.string(),
             "wgt": t.float32(),

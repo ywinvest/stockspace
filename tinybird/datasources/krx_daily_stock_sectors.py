@@ -4,7 +4,7 @@ from tinybird.tokens import app_token, ingest_token
 krx_daily_stock_sectors = define_datasource(
     "krx_daily_stock_sectors",
     {
-        "description": "Daily point-in-time stock sector and industry group classifications (e.g., WICS)",
+        "description": "Daily point-in-time stock sector, industry group, and industry classifications (e.g., WICS)",
         "schema": {
             "date": t.date(),
             "code": t.string(),
@@ -12,14 +12,14 @@ krx_daily_stock_sectors = define_datasource(
             "source": t.string(),
             "sector_code": t.string(),
             "sector_name": t.string(),
-            "industry_code": t.string(),
-            "industry_name": t.string(),
-            "sub_industry_code": t.string().default(""),
-            "sub_industry_name": t.string().default(""),
+            "industry_group_code": t.string(),
+            "industry_group_name": t.string(),
+            "industry_code": t.string().default(""),
+            "industry_name": t.string().default(""),
             "wgt": t.float32(),
         },
         "engine": engine.merge_tree({
-            "sorting_key": ["date", "source", "sector_code", "industry_code", "code"],
+            "sorting_key": ["date", "source", "sector_code", "industry_group_code", "code"],
             "partition_key": "toYYYYMM(date)",
         }),
         "tokens": [

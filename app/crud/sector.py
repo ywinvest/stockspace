@@ -82,8 +82,8 @@ def get_sector_overview_data(
             item = {
                 "sector_code": row.get("sector_code", ""),
                 "sector_name": row.get("sector_name", ""),
-                "industry_code": row.get("industry_code", ""),
-                "industry_name": row.get("industry_name", ""),
+                "industry_group_code": row.get("industry_group_code", ""),
+                "industry_group_name": row.get("industry_group_name", ""),
                 "stock_count": stock_count,
                 "total_marcap": total_marcap,
                 "marcap_formatted": format_market_cap(total_marcap),
@@ -211,23 +211,26 @@ def get_sector_overview_data(
 
 def get_sector_stocks_data(
     date_str: str | None = None,
+    industry_group_code: str | None = None,
     industry_code: str | None = None,
     sector_code: str | None = None,
     market_name: str | None = None,
     limit: int = 250,
 ) -> dict:
-    """특정 WICS 산업군(또는 섹터)의 소속 종목 리스트와 종목 트리맵 데이터를 반환합니다."""
+    """특정 WICS 산업군/업종/섹터의 소속 종목 리스트와 종목 트리맵 데이터를 반환합니다."""
     safe_market = normalize_sector_market(market_name)
     latest_date = get_latest_rs_date()
     target_date = date_str or latest_date
+    clean_group = (industry_group_code or "").strip()
     clean_industry = (industry_code or "").strip()
     clean_sector = (sector_code or "").strip()
 
     stocks: list[dict] = []
     sector_name = ""
+    industry_group_name = ""
     industry_name = ""
 
-    if target_date and (clean_industry or clean_sector):
+    if target_date and (clean_group or clean_industry or clean_sector):
         try:
             params: dict = {
                 "target_date": target_date,
@@ -236,6 +239,8 @@ def get_sector_stocks_data(
             }
             if clean_industry:
                 params["industry_code"] = clean_industry
+            elif clean_group:
+                params["industry_group_code"] = clean_group
             elif clean_sector:
                 params["sector_code"] = clean_sector
             res = tinybird.sector_stocks.query(params)
@@ -247,6 +252,8 @@ def get_sector_stocks_data(
         for idx, row in enumerate(rows, start=1):
             if not sector_name:
                 sector_name = row.get("sector_name", "")
+            if not industry_group_name and (clean_group or clean_industry):
+                industry_group_name = row.get("industry_group_name", "")
             if not industry_name and clean_industry:
                 industry_name = row.get("industry_name", "")
 
@@ -269,6 +276,8 @@ def get_sector_stocks_data(
                     "market": row.get("market", ""),
                     "sector_code": row.get("sector_code", ""),
                     "sector_name": row.get("sector_name", ""),
+                    "industry_group_code": row.get("industry_group_code", ""),
+                    "industry_group_name": row.get("industry_group_name", ""),
                     "industry_code": row.get("industry_code", ""),
                     "industry_name": row.get("industry_name", ""),
                     "wgt": round(float(row.get("wgt") or 0.0), 2),
@@ -325,9 +334,11 @@ def get_sector_stocks_data(
     return {
         "date": target_date or "",
         "market": safe_market,
+        "industry_group_code": clean_group or (stocks[0]["industry_group_code"] if stocks else ""),
         "industry_code": clean_industry,
         "sector_code": clean_sector or (stocks[0]["sector_code"] if stocks else ""),
         "sector_name": sector_name,
+        "industry_group_name": industry_group_name,
         "industry_name": industry_name,
         "stocks": stocks,
         "stock_treemap_items": stock_treemap_items,

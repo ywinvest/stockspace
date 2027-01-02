@@ -77,7 +77,7 @@ def test_fetch_and_process_wics_sectors_normalizes_and_deduplicates():
         "2026-12-30",
         session=mock_session,
         industry_codes=("G4530", "G2510"),
-        sub_industry_map={
+        industry_map={
             "005930": ("278", "반도체와반도체장비"),
             "005380": ("273", "자동차"),
         },
@@ -88,15 +88,17 @@ def test_fetch_and_process_wics_sectors_normalizes_and_deduplicates():
     assert df.loc[0, "date"] == "2026-12-30"
     assert df.loc[0, "source"] == "wics"
     assert df.loc[0, "code"] == "005930"
+    assert df.loc[0, "industry_group_code"] == "G4530"
+    assert df.loc[0, "industry_group_name"] == "반도체와반도체장비"
+    assert df.loc[0, "industry_code"] == "278"
     assert df.loc[0, "industry_name"] == "반도체와반도체장비"
-    assert df.loc[0, "sub_industry_code"] == "278"
-    assert df.loc[0, "sub_industry_name"] == "반도체와반도체장비"
-    assert df.loc[1, "sub_industry_code"] == "273"
-    assert df.loc[1, "sub_industry_name"] == "자동차"
+    assert df.loc[1, "industry_group_code"] == "G2510"
+    assert df.loc[1, "industry_code"] == "273"
+    assert df.loc[1, "industry_name"] == "자동차"
     assert df["wgt"].dtype == "float32"
 
 
-def test_fetch_naver_sub_industry_map_parses_groups_and_stocks():
+def test_fetch_naver_industry_map_parses_groups_and_stocks():
     mock_session = MagicMock()
 
     def fake_get(url, params, headers, timeout):
@@ -119,7 +121,7 @@ def test_fetch_naver_sub_industry_map_parses_groups_and_stocks():
 
     mock_session.get.side_effect = fake_get
 
-    mapping = mod.fetch_naver_sub_industry_map(session=mock_session, max_workers=1)
+    mapping = mod.fetch_naver_industry_map(session=mock_session, max_workers=1)
     assert mapping == {"352820": ("285", "방송과엔터테인먼트")}
 
 
@@ -135,7 +137,7 @@ def test_fetch_and_process_wics_sectors_raises_on_empty_source():
             "2026-12-30",
             session=mock_session,
             industry_codes=("G4530",),
-            include_naver_sub_industry=False,
+            include_naver_industry=False,
         )
 
 
@@ -159,7 +161,9 @@ def test_ingest_daily_sectors_dry_run_skips_tinybird_writes(monkeypatch):
                 "source": "wics",
                 "sector_code": "G45",
                 "sector_name": "IT",
-                "industry_code": "G4530",
+                "industry_group_code": "G4530",
+                "industry_group_name": "반도체와반도체장비",
+                "industry_code": "278",
                 "industry_name": "반도체와반도체장비",
                 "wgt": 51.66,
             }
@@ -188,7 +192,9 @@ def test_ingest_daily_sectors_replaces_existing_wics_idempotently(monkeypatch):
                 "source": "wics",
                 "sector_code": "G45",
                 "sector_name": "IT",
-                "industry_code": "G4530",
+                "industry_group_code": "G4530",
+                "industry_group_name": "반도체와반도체장비",
+                "industry_code": "278",
                 "industry_name": "반도체와반도체장비",
                 "wgt": 51.66,
             }

@@ -46,8 +46,8 @@ def test_get_sector_overview_data_aggregates_sectors_and_kpis(monkeypatch):
                 {
                     "sector_code": "G45",
                     "sector_name": "IT",
-                    "industry_code": "G4530",
-                    "industry_name": "반도체와반도체장비",
+                    "industry_group_code": "G4530",
+                    "industry_group_name": "반도체와반도체장비",
                     "stock_count": 100,
                     "total_marcap": 2_000_000_000_000_000,
                     "total_amount": 5_000_000_000_000,
@@ -64,8 +64,8 @@ def test_get_sector_overview_data_aggregates_sectors_and_kpis(monkeypatch):
                 {
                     "sector_code": "G35",
                     "sector_name": "건강관리",
-                    "industry_code": "G3520",
-                    "industry_name": "제약과생물공학",
+                    "industry_group_code": "G3520",
+                    "industry_group_name": "제약과생물공학",
                     "stock_count": 200,
                     "total_marcap": 300_000_000_000_000,
                     "total_amount": 1_500_000_000_000,
@@ -89,9 +89,9 @@ def test_get_sector_overview_data_aggregates_sectors_and_kpis(monkeypatch):
     assert len(data["industries"]) == 2
     assert len(data["sectors"]) == 2
     assert data["sectors"][0]["sector_code"] == "G45"
-    assert data["summary"]["top_rs_industry"]["industry_code"] == "G3520"
-    assert data["summary"]["top_return_industry"]["industry_code"] == "G3520"
-    assert data["summary"]["top_amount_industry"]["industry_code"] == "G4530"
+    assert data["summary"]["top_rs_industry"]["industry_group_code"] == "G3520"
+    assert data["summary"]["top_return_industry"]["industry_group_code"] == "G3520"
+    assert data["summary"]["top_amount_industry"]["industry_group_code"] == "G4530"
     assert data["industries"][0]["top_stocks"][0]["name"] == "삼성전자"
 
 
@@ -112,7 +112,9 @@ def test_get_sector_stocks_data_formats_drawer_fields(monkeypatch):
                     "market": "KOSPI",
                     "sector_code": "G45",
                     "sector_name": "IT",
-                    "industry_code": "G4530",
+                    "industry_group_code": "G4530",
+                    "industry_group_name": "반도체와반도체장비",
+                    "industry_code": "278",
                     "industry_name": "반도체와반도체장비",
                     "wgt": 51.66,
                     "close": 180000,
@@ -133,12 +135,14 @@ def test_get_sector_stocks_data_formats_drawer_fields(monkeypatch):
         },
     )
 
-    data = get_sector_stocks_data(date_str="2026-12-30", industry_code="G4530")
+    data = get_sector_stocks_data(date_str="2026-12-30", industry_group_code="G4530")
 
     assert data["total_count"] == 1
     assert data["sector_name"] == "IT"
-    assert data["industry_name"] == "반도체와반도체장비"
+    assert data["industry_group_name"] == "반도체와반도체장비"
     stock = data["stocks"][0]
     assert stock["is_52w_high"] is True
     assert stock["is_all_time_high"] is True
+    assert stock["industry_code"] == "278"
+    assert stock["industry_name"] == "반도체와반도체장비"
     assert len(data["stock_treemap_items"]) == 1

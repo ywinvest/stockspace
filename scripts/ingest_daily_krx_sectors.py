@@ -73,10 +73,10 @@ REQUIRED_COLUMNS: list[str] = [
     "source",
     "sector_code",
     "sector_name",
+    "industry_group_code",
+    "industry_group_name",
     "industry_code",
     "industry_name",
-    "sub_industry_code",
-    "sub_industry_name",
     "wgt",
 ]
 
@@ -90,7 +90,7 @@ def normalize_wics_industry_name(raw_name: str) -> str:
 
 
 def fetch_wics_industry_components(
-    industry_code: str,
+    industry_group_code: str,
     dt_compact: str,
     session: requests.Session,
 ) -> list[dict]:
@@ -98,7 +98,7 @@ def fetch_wics_industry_components(
     params = {
         "ceil_yn": "0",
         "dt": dt_compact,
-        "sec_cd": industry_code,
+        "sec_cd": industry_group_code,
     }
     response = session.get(
         WISEINDEX_URL,
@@ -148,18 +148,18 @@ def _fetch_naver_industry_stocks(
     return results
 
 
-def fetch_naver_sub_industry_map(
+def fetch_naver_industry_map(
     session: requests.Session | None = None,
     max_workers: int = 4,
 ) -> dict[str, tuple[str, str]]:
-    """Fetch Naver Finance 79 industries (WICS Level 3 sub-industries) as {code: (no, name)}."""
+    """Fetch Naver Finance 79 industries (WICS Level 3) as {code: (no, name)}."""
     sess = session or create_retry_session(
         allowed_methods=["GET"],
         status_forcelist=(429, 500, 502, 503, 504),
         total=3,
         backoff_factor=1.5,
     )
-    print("📥 2. Fetching Naver Finance industries (WICS Level 3 sub-industries)...", flush=True)
+    print("📥 2. Fetching Naver Finance industries (WICS Level 3)...", flush=True)
     t0 = time.time()
 
     list_resp = sess.get(
@@ -181,8 +181,8 @@ def fetch_naver_sub_industry_map(
             name_str = str(g.get("name") or "").strip()
             if not no_str or not name_str:
                 continue
-            for code, sub_no, sub_name in _fetch_naver_industry_stocks(no_str, name_str, session=sess):
-                mapping.setdefault(code, (sub_no, sub_name))
+            for code, ind_no, ind_name in _fetch_naver_industry_stocks(no_str, name_str, session=sess):
+                mapping.setdefault(code, (ind_no, ind_name))
     else:
         def _worker(g: dict) -> list[tuple[str, str, str]]:
             no_str = str(g.get("no") or "").strip()
@@ -193,8 +193,8 @@ def fetch_naver_sub_industry_map(
 
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             for items in executor.map(_worker, groups):
-                for code, sub_no, sub_name in items:
-                    mapping.setdefault(code, (sub_no, sub_name))
+                for code, ind_no, ind_name in items:
+                    mapping.setdefault(code, (ind_no, ind_name))
 
     print(
         f"  -> Mapped {len(mapping):,} stock codes across {len(groups)} Naver industries "
@@ -208,10 +208,10 @@ def fetch_and_process_wics_sectors(
     target_date: str,
     session: requests.Session | None = None,
     industry_codes: tuple[str, ...] = WICS_INDUSTRY_CODES,
-    sub_industry_map: dict[str, tuple[str, str]] | None = None,
-    include_naver_sub_industry: bool = True,
+    industry_map: dict[str, tuple[str, str]] | None = None,
+    include_naver_industry: bool = True,
 ) -> pd.DataFrame:
-    """Fetch WICS Level 1/2 sectors and enrich with Naver Finance Level 3 sub-industries."""
+    """Fetch WICS Level 1/2 (Sector/Industry Group) and enrich with Naver Level 3 (Industry)."""
     dt_compact = target_date.replace("-", "")
     sess = session or create_retry_session(
         allowed_methods=["GET"],
@@ -245,8 +245,8 @@ def fetch_and_process_wics_sectors(
             "CMP_KOR": "name",
             "SEC_CD": "sector_code",
             "SEC_NM_KOR": "sector_name",
-            "IDX_CD": "industry_code",
-            "IDX_NM_KOR": "industry_name",
+            "IDX_CD": "industry_group_code",
+            "IDX_NM_KOR": "industry_group_name",
             "WGT": "wgt",
         }
     )
@@ -260,44 +260,44 @@ def fetch_and_process_wics_sectors(
 
     df = df.drop_duplicates(subset=["code"], keep="first").copy()
 
-    if sub_industry_map is None:
-        if include_naver_sub_industry:
+    if industry_map is None:
+        if include_naver_industry:
             try:
-                sub_industry_map = fetch_naver_sub_industry_map(session=session)
+                industry_map = fetch_naver_industry_map(session=session)
             except Exception as e:
                 print(
-                    f"⚠️ Naver Finance sub-industry fetch failed (falling back to empty): {e}",
+                    f"⚠️ Naver Finance industry fetch failed (falling back to empty): {e}",
                     flush=True,
                 )
-                sub_industry_map = {}
+                industry_map = {}
         else:
-            sub_industry_map = {}
+            industry_map = {}
 
     df["date"] = target_date
     df["source"] = SOURCE_NAME
     df["name"] = df["name"].fillna("").astype(str).str.strip()
     df["sector_code"] = df["sector_code"].fillna("").astype(str).str.strip()
     df["sector_name"] = df["sector_name"].fillna("").astype(str).str.strip()
-    df["industry_code"] = df["industry_code"].fillna("").astype(str).str.strip()
-    df["industry_name"] = (
-        df["industry_name"]
+    df["industry_group_code"] = df["industry_group_code"].fillna("").astype(str).str.strip()
+    df["industry_group_name"] = (
+        df["industry_group_name"]
         .fillna("")
         .astype(str)
         .map(normalize_wics_industry_name)
     )
-    df["sub_industry_code"] = df["code"].map(lambda c: sub_industry_map.get(c, ("", ""))[0]).astype(str)
-    df["sub_industry_name"] = df["code"].map(lambda c: sub_industry_map.get(c, ("", ""))[1]).astype(str)
+    df["industry_code"] = df["code"].map(lambda c: industry_map.get(c, ("", ""))[0]).astype(str)
+    df["industry_name"] = df["code"].map(lambda c: industry_map.get(c, ("", ""))[1]).astype(str)
     df["wgt"] = pd.to_numeric(df["wgt"], errors="coerce").fillna(0.0).astype("float32")
 
     df = df[REQUIRED_COLUMNS].reset_index(drop=True)
     sector_cnt = df["sector_code"].nunique()
-    industry_cnt = df["industry_code"].nunique()
-    sub_matched = int((df["sub_industry_code"] != "").sum())
-    sub_cnt = int(df.loc[df["sub_industry_code"] != "", "sub_industry_code"].nunique())
+    group_cnt = df["industry_group_code"].nunique()
+    ind_matched = int((df["industry_code"] != "").sum())
+    ind_cnt = int(df.loc[df["industry_code"] != "", "industry_code"].nunique())
     print(
         f"  -> Processed {len(df):,} stocks across {sector_cnt} sectors, "
-        f"{industry_cnt} industry groups, and {sub_cnt} sub-industries "
-        f"({sub_matched:,}/{len(df):,} matched) in {time.time() - t0:.2f}s.",
+        f"{group_cnt} industry groups, and {ind_cnt} industries "
+        f"({ind_matched:,}/{len(df):,} matched) in {time.time() - t0:.2f}s.",
         flush=True,
     )
     return df

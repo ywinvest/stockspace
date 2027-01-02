@@ -18,8 +18,8 @@ sector_overview = define_endpoint(
                             code,
                             sector_code,
                             sector_name,
-                            industry_code,
-                            industry_name,
+                            industry_group_code,
+                            industry_group_name,
                             wgt
                         FROM krx_daily_stock_sectors
                         WHERE date = {{Date(target_date)}}
@@ -69,8 +69,8 @@ sector_overview = define_endpoint(
                         SELECT
                             sec.sector_code AS sector_code,
                             sec.sector_name AS sector_name,
-                            sec.industry_code AS industry_code,
-                            sec.industry_name AS industry_name,
+                            sec.industry_group_code AS industry_group_code,
+                            sec.industry_group_name AS industry_group_name,
                             s.code AS code,
                             s.name AS name,
                             s.close AS close,
@@ -89,13 +89,13 @@ sector_overview = define_endpoint(
             ),
             node(
                 {
-                    "name": "industry_summary",
+                    "name": "industry_group_summary",
                     "sql": """
                         SELECT
                             sector_code,
                             any(sector_name) AS sector_name,
-                            industry_code,
-                            any(industry_name) AS industry_name,
+                            industry_group_code,
+                            any(industry_group_name) AS industry_group_name,
                             toInt32(count()) AS stock_count,
                             toInt64(sum(marcap)) AS total_marcap,
                             toInt64(sum(amount)) AS total_amount,
@@ -127,7 +127,7 @@ sector_overview = define_endpoint(
                                 ','
                             ) AS top_stocks
                         FROM joined_sector_stocks
-                        GROUP BY sector_code, industry_code
+                        GROUP BY sector_code, industry_group_code
                         ORDER BY total_marcap DESC
                     """,
                 }
@@ -136,8 +136,8 @@ sector_overview = define_endpoint(
         "output": {
             "sector_code": t.string(),
             "sector_name": t.string(),
-            "industry_code": t.string(),
-            "industry_name": t.string(),
+            "industry_group_code": t.string(),
+            "industry_group_name": t.string(),
             "stock_count": t.int32(),
             "total_marcap": t.int64(),
             "total_amount": t.int64(),

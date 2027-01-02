@@ -5,9 +5,13 @@
     <div class="px-4 sm:px-5 py-3 border-b border-base-200 bg-primary/5 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 text-sm font-bold min-w-0">
             <span class="text-base-content/55 shrink-0">{{ sector_name or '섹터' }}</span>
+            {% if industry_group_name %}
+            <span class="text-base-content/35">/</span>
+            <span class="text-base-content font-extrabold truncate">{{ industry_group_name }}</span>
+            {% endif %}
             {% if industry_name %}
             <span class="text-base-content/35">/</span>
-            <span class="text-base-content font-extrabold truncate">{{ industry_name }}</span>
+            <span class="text-primary font-bold truncate">{{ industry_name }}</span>
             {% endif %}
             <span class="badge badge-sm badge-primary badge-soft font-mono ml-1">{{ total_count }}종목</span>
         </div>

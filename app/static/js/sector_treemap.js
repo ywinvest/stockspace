@@ -486,8 +486,8 @@
                     const typo = computeTileTypography(r.w, r.h);
                     return {
                         kind: 'industry',
-                        code: ind.industry_code,
-                        name: ind.industry_name,
+                        code: ind.industry_group_code,
+                        name: ind.industry_group_name,
                         raw: ind,
                         ...typo,
                         x: r.x,
@@ -519,14 +519,14 @@
             },
 
             selectIndustry(ind) {
-                if (!ind || !ind.industry_code) return;
-                this.activeIndustryCode = ind.industry_code;
-                this.activeIndustryName = ind.industry_name;
+                if (!ind || !ind.industry_group_code) return;
+                this.activeIndustryCode = ind.industry_group_code;
+                this.activeIndustryName = ind.industry_group_name;
                 this.activeSectorName = ind.sector_name;
                 this.hovered = null;
 
                 const params = new URLSearchParams();
-                params.set('industry_code', ind.industry_code);
+                params.set('industry_group_code', ind.industry_group_code);
                 params.set('market', this.market);
                 if (this.date) params.set('date', this.date);
 
@@ -577,7 +577,7 @@
                     this.sortOrder = this.sortOrder === 'desc' ? 'asc' : 'desc';
                 } else {
                     this.sortCol = col;
-                    this.sortOrder = col === 'industry_name' ? 'asc' : 'desc';
+                    this.sortOrder = col === 'industry_group_name' ? 'asc' : 'desc';
                 }
             },
 

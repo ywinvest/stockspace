@@ -55,13 +55,15 @@ def sector_overview_partial(
 def sector_stocks_partial(
     request: Request,
     date: str | None = None,
+    industry_group_code: str | None = None,
     industry_code: str | None = None,
     sector_code: str | None = None,
     market: str | None = None,
 ):
-    """HTMX 요청을 받아 특정 WICS 산업군/섹터 소속 종목 드릴다운 파셜을 렌더링"""
+    """HTMX 요청을 받아 특정 WICS 산업군/업종/섹터 소속 종목 드릴다운 파셜을 렌더링"""
     context = get_sector_stocks_data(
         date_str=date,
+        industry_group_code=industry_group_code,
         industry_code=industry_code,
         sector_code=sector_code,
         market_name=market,

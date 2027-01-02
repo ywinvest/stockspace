@@ -85,14 +85,14 @@
         <!-- Card Grid View (Default) -->
         <div x-show="viewMode === 'card'" class="p-3 sm:p-4 bg-base-200/35">
             <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5">
-                <template x-for="ind in cardIndustries" :key="'card-' + ind.industry_code">
+                <template x-for="ind in cardIndustries" :key="'card-' + ind.industry_group_code">
                     <button type="button"
                             @click="selectIndustry(ind)"
-                            :title="`${ind.sector_name} > ${ind.industry_name}`"
+                            :title="`${ind.sector_name} > ${ind.industry_group_name}`"
                             class="relative overflow-hidden rounded-xl border text-left p-2.5 sm:p-3 transition-all hover:shadow-md active:scale-[0.98] cursor-pointer flex flex-col justify-between min-h-[104px] sm:min-h-[112px]"
                             :class="[
                                 cardBgTint(ind),
-                                activeIndustryCode === ind.industry_code ? 'ring-2 ring-primary shadow-md' : ''
+                                activeIndustryCode === ind.industry_group_code ? 'ring-2 ring-primary shadow-md' : ''
                             ]">
                         <!-- Left Performance Accent Bar -->
                         <span aria-hidden="true"
@@ -102,7 +102,7 @@
                         <div class="pl-1 space-y-0.5 min-w-0">
                             <div class="flex items-center justify-between gap-1">
                                 <span class="text-xs sm:text-[13px] font-extrabold text-base-content truncate"
-                                      x-text="ind.industry_name"></span>
+                                      x-text="ind.industry_group_name"></span>
                                 <span class="text-[10px] text-base-content/40 shrink-0" aria-hidden="true">▸</span>
                             </div>
                             <div class="font-mono text-[11px] font-semibold text-base-content/65 truncate"
@@ -153,22 +153,22 @@
                                         </div>
                                     </template>
 
-                                    <template x-for="tile in sec.children" :key="tile.industry_code">
+                                    <template x-for="tile in sec.children" :key="tile.industry_group_code">
                                         <button type="button"
                                                 @click="selectIndustry(tile)"
                                                 @mouseenter="showTooltip(tile, $event)"
                                                 @mousemove="moveTooltip($event)"
-                                                :aria-label="`${tile.industry_name} ${fmtPct(tile.weighted_changes_ratio)} 평균 RS ${tile.avg_rs}`"
+                                                :aria-label="`${tile.industry_group_name} ${fmtPct(tile.weighted_changes_ratio)} 평균 RS ${tile.avg_rs}`"
                                                 class="absolute box-border p-[1.5px] text-left focus:outline-none group cursor-pointer"
                                                 :style="`left:${tile.x}px; top:${tile.y}px; width:${tile.w}px; height:${tile.h}px;`">
                                             <div class="w-full h-full rounded-[4px] px-1 py-0.5 flex flex-col justify-center items-center text-center transition-all duration-150 group-hover:brightness-110 group-focus-visible:ring-2 group-focus-visible:ring-primary overflow-hidden"
-                                                 :class="activeIndustryCode === tile.industry_code ? 'ring-2 ring-base-content shadow-md' : ''"
+                                                 :class="activeIndustryCode === tile.industry_group_code ? 'ring-2 ring-base-content shadow-md' : ''"
                                                  :style="`background-color:${tile.bg}; color:${tile.fg};`">
                                                 <template x-if="tile.showLabel">
                                                     <span class="font-bold leading-tight max-w-full overflow-hidden text-ellipsis"
                                                           :class="tile.singleLine ? 'whitespace-nowrap block w-full' : 'line-clamp-2 break-keep w-full'"
                                                           :style="`font-size:${tile.titlePx}px;`"
-                                                          x-text="tile.industry_name"></span>
+                                                          x-text="tile.industry_group_name"></span>
                                                 </template>
                                                 <template x-if="tile.showMetric">
                                                     <span class="font-mono font-extrabold mt-0.5 leading-none max-w-full truncate"
@@ -226,7 +226,7 @@
                         <div class="space-y-1.5">
                             <div>
                                 <div class="text-[10px] font-semibold text-base-content/55" x-text="hovered.sector_name"></div>
-                                <div class="text-sm font-extrabold text-base-content leading-snug" x-text="hovered.industry_name"></div>
+                                <div class="text-sm font-extrabold text-base-content leading-snug" x-text="hovered.industry_group_name"></div>
                             </div>
                             <div class="grid grid-cols-2 gap-x-2 gap-y-1 pt-1 border-t border-base-200 font-mono">
                                 <span class="text-base-content/60 font-sans">시총가중</span>
@@ -290,7 +290,7 @@
                 <span class="badge badge-xs badge-primary badge-soft font-mono font-bold">RS {{ "%.1f"|format(top_rs.avg_rs) }}</span>
             </div>
             <div class="flex items-baseline justify-between gap-2">
-                <span class="text-base font-extrabold text-base-content truncate">{{ top_rs.industry_name }}</span>
+                <span class="text-base font-extrabold text-base-content truncate">{{ top_rs.industry_group_name }}</span>
                 <span class="text-sm font-mono font-bold shrink-0 {% if top_rs.weighted_changes_ratio > 0 %}text-error{% elif top_rs.weighted_changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">
                     {{ "%+.2f"|format(top_rs.weighted_changes_ratio) }}%
                 </span>
@@ -311,7 +311,7 @@
                 <span class="badge badge-xs badge-error badge-soft font-mono font-bold">{{ "%+.2f"|format(top_ret.weighted_changes_ratio) }}%</span>
             </div>
             <div class="flex items-baseline justify-between gap-2">
-                <span class="text-base font-extrabold text-base-content truncate">{{ top_ret.industry_name }}</span>
+                <span class="text-base font-extrabold text-base-content truncate">{{ top_ret.industry_group_name }}</span>
                 <span class="text-xs font-mono font-semibold text-base-content/70 shrink-0">RS {{ "%.1f"|format(top_ret.avg_rs) }}</span>
             </div>
             <div class="mt-1 text-xs text-base-content/55 flex items-center gap-2">
@@ -330,7 +330,7 @@
                 <span class="badge badge-xs bg-base-200 text-base-content border border-base-300 font-mono font-bold">{{ top_amt.amount_formatted }}</span>
             </div>
             <div class="flex items-baseline justify-between gap-2">
-                <span class="text-base font-extrabold text-base-content truncate">{{ top_amt.industry_name }}</span>
+                <span class="text-base font-extrabold text-base-content truncate">{{ top_amt.industry_group_name }}</span>
                 <span class="text-sm font-mono font-bold shrink-0 {% if top_amt.weighted_changes_ratio > 0 %}text-error{% elif top_amt.weighted_changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">
                     {{ "%+.2f"|format(top_amt.weighted_changes_ratio) }}%
                 </span>
@@ -378,8 +378,8 @@
                 <thead class="text-xs text-base-content/60 border-b border-base-200 bg-base-100">
                     <tr>
                         <th class="w-10 text-center">#</th>
-                        <th class="cursor-pointer hover:text-base-content" @click="toggleSort('industry_name')">
-                            산업군 <span class="text-[10px]" x-show="sortCol === 'industry_name'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                        <th class="cursor-pointer hover:text-base-content" @click="toggleSort('industry_group_name')">
+                            산업군 <span class="text-[10px]" x-show="sortCol === 'industry_group_name'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
                         </th>
                         <th class="text-right cursor-pointer hover:text-base-content" @click="toggleSort('stock_count')">
                             종목수 <span class="text-[10px]" x-show="sortCol === 'stock_count'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
@@ -404,14 +404,14 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-base-200">
-                    <template x-for="(ind, idx) in sortedIndustries" :key="ind.industry_code">
+                    <template x-for="(ind, idx) in sortedIndustries" :key="ind.industry_group_code">
                         <tr @click="selectIndustry(ind)"
                             class="hover:bg-base-200/60 transition-colors cursor-pointer"
-                            :class="activeIndustryCode === ind.industry_code ? 'bg-primary/10' : ''">
+                            :class="activeIndustryCode === ind.industry_group_code ? 'bg-primary/10' : ''">
                             <td class="text-center font-mono text-xs text-base-content/50" x-text="idx + 1"></td>
                             <td>
                                 <div class="flex items-center gap-2">
-                                    <span class="font-bold text-base-content" x-text="ind.industry_name"></span>
+                                    <span class="font-bold text-base-content" x-text="ind.industry_group_name"></span>
                                     <span class="badge badge-xs badge-ghost text-[10px] text-base-content/60" x-text="ind.sector_name"></span>
                                 </div>
                             </td>
@@ -469,15 +469,15 @@
                     </button>
                 </div>
             </div>
-            <template x-for="(ind, idx) in sortedIndustries" :key="'m-' + ind.industry_code">
+            <template x-for="(ind, idx) in sortedIndustries" :key="'m-' + ind.industry_group_code">
                 <button type="button"
                         @click="selectIndustry(ind)"
                         class="w-full px-4 py-3 text-left flex items-center justify-between gap-3 active:bg-base-200/70 transition-colors"
-                        :class="activeIndustryCode === ind.industry_code ? 'bg-primary/10' : ''">
+                        :class="activeIndustryCode === ind.industry_group_code ? 'bg-primary/10' : ''">
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5">
                             <span class="font-mono text-xs text-base-content/45 w-5 shrink-0" x-text="idx + 1"></span>
-                            <span class="font-bold text-sm text-base-content truncate" x-text="ind.industry_name"></span>
+                            <span class="font-bold text-sm text-base-content truncate" x-text="ind.industry_group_name"></span>
                         </div>
                         <div class="pl-6 mt-0.5 flex items-center gap-1.5 text-[11px] text-base-content/55">
                             <span x-text="ind.sector_name"></span>

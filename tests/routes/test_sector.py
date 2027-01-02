@@ -45,8 +45,8 @@ def test_sector_overview_partial_populated_and_empty(client, monkeypatch):
                 {
                     "sector_code": "G45",
                     "sector_name": "IT",
-                    "industry_code": "G4530",
-                    "industry_name": "반도체와반도체장비",
+                    "industry_group_code": "G4530",
+                    "industry_group_name": "반도체와반도체장비",
                     "stock_count": 173,
                     "total_marcap": 2_035_000_000_000_000,
                     "total_amount": 4_756_000_000_000,
@@ -105,7 +105,9 @@ def test_sector_stocks_partial_returns_pure_fragment(client, monkeypatch):
                     "market": "KOSPI",
                     "sector_code": "G45",
                     "sector_name": "IT",
-                    "industry_code": "G4530",
+                    "industry_group_code": "G4530",
+                    "industry_group_name": "반도체와반도체장비",
+                    "industry_code": "278",
                     "industry_name": "반도체와반도체장비",
                     "wgt": 51.66,
                     "close": 176400,
@@ -126,7 +128,7 @@ def test_sector_stocks_partial_returns_pure_fragment(client, monkeypatch):
         },
     )
 
-    res = client.get("/partials/sectors/stocks?date=2026-12-30&industry_code=G4530")
+    res = client.get("/partials/sectors/stocks?date=2026-12-30&industry_group_code=G4530")
 
     assert res.status_code == 200
     assert res.headers["cache-control"] == DATED_PARTIAL_CACHE_HEADERS["Cache-Control"]

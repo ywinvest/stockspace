@@ -27,4 +27,4 @@
 
 #### Scenario: Clicking an industry group loads constituent stocks and opens stock drawer
 - **WHEN** 사용자가 트리맵 타일 또는 랭킹 테이블에서 `반도체와반도체장비`(`G4530`)를 클릭한다
-- **THEN** `/partials/sectors/stocks?date=...&industry_code=G4530&market=...` 파셜이 로드되어 브레드크럼(`전체 > IT > 반도체와반도체장비`), 소속 상위 종목 트리맵 및 전체 종목 리스트가 표시되고, 종목 클릭 시 `open-stock-drawer` 이벤트로 공통 상세 드로어가 열린다
+- **THEN** `/partials/sectors/stocks?date=...&industry_group_code=G4530&market=...` 파셜이 로드되어 브레드크럼(`전체 > IT > 반도체와반도체장비`), 소속 상위 종목 트리맵 및 전체 종목 리스트가 표시되고, 종목 클릭 시 `open-stock-drawer` 이벤트로 공통 상세 드로어가 열린다
