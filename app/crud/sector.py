@@ -140,6 +140,7 @@ def get_sector_overview_data(
     industry_groups: list[dict] = []
     sectors: list[dict] = []
     summary: dict = {}
+    market_weighted_changes_ratio = 0.0
 
     if target_date:
         try:
@@ -260,10 +261,23 @@ def get_sector_overview_data(
             )
         sectors.sort(key=lambda x: x["total_marcap"], reverse=True)
 
+        market_weighted_changes_ratio = 0.0
         if industry_groups:
+            total_mkt_marcap = sum(i["total_marcap"] for i in industry_groups)
+            if total_mkt_marcap > 0:
+                market_weighted_changes_ratio = round(
+                    sum(i["total_marcap"] * i["weighted_changes_ratio"] for i in industry_groups)
+                    / total_mkt_marcap,
+                    2,
+                )
             groups_by_rs = sorted(
                 industry_groups,
                 key=lambda x: (x["avg_rs"], x["weighted_changes_ratio"]),
+                reverse=True,
+            )
+            groups_by_rs80 = sorted(
+                industry_groups,
+                key=lambda x: (x["rs_80_plus_count"], x["new_high_52w_count"], x["weighted_changes_ratio"]),
                 reverse=True,
             )
             groups_by_return = sorted(
@@ -274,7 +288,7 @@ def get_sector_overview_data(
             )
             groups_by_highs = sorted(
                 industry_groups,
-                key=lambda x: (x["new_high_52w_count"], x["rs_80_plus_count"], x["avg_rs"]),
+                key=lambda x: (x["new_high_52w_count"], x["rs_80_plus_count"], x["weighted_changes_ratio"]),
                 reverse=True,
             )
             summary = {
@@ -282,10 +296,12 @@ def get_sector_overview_data(
                 "total_sectors": len(sectors),
                 "total_industry_groups": len(industry_groups),
                 "total_industries": len(industries),
-                "total_marcap_formatted": format_market_cap(sum(i["total_marcap"] for i in industry_groups)),
+                "market_weighted_changes_ratio": market_weighted_changes_ratio,
+                "total_marcap_formatted": format_market_cap(total_mkt_marcap),
                 "total_amount_formatted": format_market_cap(sum(i["total_amount"] for i in industry_groups)),
                 "top_return_industry": groups_by_return[0],
                 "top_rs_industry": groups_by_rs[0],
+                "top_rs80_industry": groups_by_rs80[0],
                 "top_amount_industry": groups_by_amount[0],
                 "top_highs_industry": groups_by_highs[0],
             }
@@ -301,6 +317,7 @@ def get_sector_overview_data(
     treemap_payload = {
         "date": target_date or "",
         "market": safe_market,
+        "market_weighted_changes_ratio": market_weighted_changes_ratio,
         "sectors": sectors,
         "industry_groups": industry_groups,
         "industries": industries,

@@ -136,24 +136,13 @@
         </div>
 
         <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-base-content/60 px-1">
-            <template x-if="colorMetric === 'changes_ratio'">
-                <div class="flex items-center gap-1.5 font-mono">
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#1D4ED8]"></span>-3%↓</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#60A5FA]"></span>-1%</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-base-300"></span>0%</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#FB7185]"></span>+1%</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#E11D48]"></span>+3%↑</span>
-                </div>
-            </template>
-            <template x-if="colorMetric === 'avg_rs'">
-                <div class="flex items-center gap-1.5 font-mono">
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#475569]"></span>RS 35↓</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-base-300"></span>50</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#F59E0B]"></span>60</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#EA580C]"></span>70</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#DC2626]"></span>75↑</span>
-                </div>
-            </template>
+            <div class="flex items-center gap-1.5 font-mono">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#1D4ED8]"></span>-3%↓</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#60A5FA]"></span>-1%</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-base-300"></span>0%</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#FB7185]"></span>+1%</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#E11D48]"></span>+3%↑</span>
+            </div>
             <span class="font-mono"
                   x-text="items.length > 35 ? `상위 35 / 총 ${items.length}종목` : `총 ${items.length}종목`"></span>
         </div>

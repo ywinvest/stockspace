@@ -271,14 +271,15 @@
         Alpine.data('sectorDashboard', (payload) => ({
             date: payload?.date || '',
             market: payload?.market || 'ALL',
+            marketWeightedReturn: Number(payload?.market_weighted_changes_ratio) || 0,
             sectors: payload?.sectors || [],
             industryGroups: payload?.industry_groups || payload?.industries || [],
             industries: payload?.industries || [],
 
             viewMode: 'card',             // 'card' (default) | 'heatmap'
-            level: 'industry_group',      // 'sector' | 'industry_group' (default) | 'industry'
+            level: 'industry_group',      // 'sector' | 'industry_group' (default)
             sizeMetric: 'amount',         // 'amount' (거래대금) | 'marcap' (시가총액)
-            colorMetric: 'changes_ratio', // 'changes_ratio' | 'avg_rs'
+            colorMetric: 'changes_ratio', // fixed to changes_ratio
 
             zoomSectorCode: '',
             zoomIndustryGroupCode: '',
@@ -293,7 +294,7 @@
             activeStockName: '',
             activeSectorName: '',
 
-            sortCol: 'avg_rs',
+            sortCol: 'weighted_changes_ratio',
             sortOrder: 'desc',
 
             isMobile: window.innerWidth < MOBILE_BREAKPOINT,
@@ -362,10 +363,6 @@
                 this.sizeMetric = metric;
             },
 
-            setColorMetric(metric) {
-                this.colorMetric = metric;
-            },
-
             get zoomedSectorObj() {
                 if (!this.zoomSectorCode) return null;
                 return this.sectors.find((s) => s.sector_code === this.zoomSectorCode) || null;
@@ -376,12 +373,54 @@
                 return this.industryGroups.find((g) => g.industry_group_code === this.zoomIndustryGroupCode) || null;
             },
 
+            get zoomedIndustryObj() {
+                if (!this.zoomIndustryCode) return null;
+                return this.industries.find((i) => i.industry_code === this.zoomIndustryCode) || null;
+            },
+
             get isZoomed() {
                 return Boolean(this.zoomSectorCode || this.zoomIndustryGroupCode || this.stockZoomActive);
             },
 
             get canGoBack() {
                 return this.stockZoomActive || Boolean(this.zoomIndustryGroupCode) || Boolean(this.zoomSectorCode) || this.level !== 'sector';
+            },
+
+            get headerTitle() {
+                if (this.stockZoomActive) {
+                    return (
+                        this.zoomStockLabel ||
+                        this.zoomedIndustryGroupObj?.industry_group_name ||
+                        this.zoomedSectorObj?.sector_name ||
+                        '종목'
+                    );
+                }
+                if (this.zoomedIndustryGroupObj) return this.zoomedIndustryGroupObj.industry_group_name;
+                if (this.zoomedSectorObj) return this.zoomedSectorObj.sector_name;
+                return this.level === 'sector' ? '섹터' : '산업군';
+            },
+
+            get headerCount() {
+                if (this.stockZoomActive) {
+                    if (this.zoomedIndustryObj) return this.zoomedIndustryObj.stock_count;
+                    if (this.zoomedIndustryGroupObj) return this.zoomedIndustryGroupObj.stock_count;
+                    if (this.zoomedSectorObj) return this.zoomedSectorObj.stock_count;
+                    return '';
+                }
+                return this.currentItems.length;
+            },
+
+            get headerReturn() {
+                if (this.stockZoomActive && this.zoomedIndustryObj) {
+                    return this.zoomedIndustryObj.weighted_changes_ratio;
+                }
+                if (this.zoomedIndustryGroupObj) {
+                    return this.zoomedIndustryGroupObj.weighted_changes_ratio;
+                }
+                if (this.zoomedSectorObj) {
+                    return this.zoomedSectorObj.weighted_changes_ratio;
+                }
+                return this.marketWeightedReturn;
             },
 
             get effectiveLevel() {
