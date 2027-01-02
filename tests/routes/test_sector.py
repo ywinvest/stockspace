@@ -73,10 +73,10 @@ def test_sector_overview_partial_populated_and_empty(client, monkeypatch):
     assert "반도체와반도체장비" in res_latest.text
     assert 'aria-label="카드 보기"' in res_latest.text
     assert 'aria-label="히트맵 보기"' in res_latest.text
-    assert 'aria-label="분류 단계"' in res_latest.text
-    assert "setLevel('sector')" in res_latest.text
-    assert "setLevel('industry_group')" in res_latest.text
-    assert "setLevel('industry')" in res_latest.text
+    assert 'aria-label="분류 단계"' not in res_latest.text
+    assert 'aria-label="상위 분류로 이동"' in res_latest.text
+    assert 'id="sector-canvas-loading"' in res_latest.text
+    assert 'hx-disinherit="hx-indicator"' in res_latest.text
 
     res_dated = client.get("/partials/sectors/overview?date=2026-12-30&market=KOSPI")
     assert res_dated.status_code == 200
