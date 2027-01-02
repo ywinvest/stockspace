@@ -23,10 +23,10 @@ DATASOURCE_NAME = "krx_daily_stocks"
 
 
 def fetch_and_process_krx_stocks(target_date: str) -> pd.DataFrame:
-    """Fetch KRX stock listing (direct KRX query first with validated cache fallback) and convert to Tinybird schema."""
+    """Fetch KRX stock listing directly from data.krx.co.kr for target_date and convert to Tinybird schema."""
     print(f"📥 1. Fetching KRX stock listing for {target_date}...")
     t0 = time.time()
-    df = krx_listing.fetch_krx_listing("KRX")
+    df = krx_listing.fetch_krx_listing("KRX", date_str=target_date)
     print(f"  -> Fetched {len(df):,} raw rows in {time.time() - t0:.2f}s.")
 
     # 1. Rename columns to match Tinybird schema

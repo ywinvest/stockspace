@@ -1,14 +1,9 @@
-import os
-
 import FinanceDataReader as fdr
 import pandas as pd
 
-import krx_auth
-
 _MARCAP_MARKETS = {"KRX", "KOSPI", "KOSDAQ", "KONEX", "KRX-MARCAP"}
 _DESC_MARKETS = {"KRX-DESC", "KOSPI-DESC", "KOSDAQ-DESC", "KONEX-DESC"}
-
-_krx_logged_in = False
+_MKT_ID_MAP = {"KRX-MARCAP": "ALL", "KRX": "ALL", "KOSPI": "STK", "KOSDAQ": "KSQ", "KONEX": "KNX"}
 
 
 def _normalize_listing_columns(df):
@@ -47,68 +42,96 @@ def _validate_marcap_listing(df, market: str) -> None:
     )
 
 
-def _ensure_krx_login() -> bool:
-  """최초 1회만 KRX 로그인을 수행합니다. 자격 증명 미설정/실패 시 False를 반환합니다."""
-  global _krx_logged_in
-  if _krx_logged_in:
-    return True
+def _fetch_krx_marcap_by_date(market_upper: str, date_str: str) -> pd.DataFrame:
+  """KRX [12001] 전종목 시세(MDCSTAT01501)를 특정 거래일(YYYY-MM-DD / YYYYMMDD)로 직접 조회합니다."""
+  from FinanceDataReader.krx.listing import krx_json
 
-  krx_id = os.getenv("KRX_ID")
-  krx_pw = os.getenv("KRX_PW")
-  if not krx_id or not krx_pw:
-    print("⚠️ KRX_ID/KRX_PW 환경 변수가 설정되지 않아 fdr.StockListing 캐시로 폴백합니다.")
-    return False
+  trd_dd = date_str.replace("-", "").strip()
+  data = {
+      "bld": "dbms/MDC/STAT/standard/MDCSTAT01501",
+      "mktId": _MKT_ID_MAP[market_upper],
+      "trdDd": trd_dd,
+      "share": "1",
+      "money": "1",
+      "csvxls_isNo": "false",
+  }
+  rows = krx_json(data).get("OutBlock_1") or []
+  if not rows:
+    raise ValueError(f"KRX returned no stocks for {trd_dd}")
 
-  try:
-    print("🔐 KRX 정보데이터시스템 로그인 진행 중...")
-    if not krx_auth.login_krx(krx_id, krx_pw):
-      print("⚠️ KRX 로그인에 실패했습니다. fdr.StockListing 캐시로 폴백합니다.")
-      return False
-  except Exception as e:
-    print(f"⚠️ KRX 로그인 중 오류 발생 ({e}), fdr.StockListing 캐시로 폴백합니다.")
-    return False
+  df = pd.DataFrame(rows)
+  numeric_cols = [
+      "TDD_CLSPRC",
+      "CMPPREVDD_PRC",
+      "FLUC_RT",
+      "TDD_OPNPRC",
+      "TDD_HGPRC",
+      "TDD_LWPRC",
+      "ACC_TRDVOL",
+      "ACC_TRDVAL",
+      "MKTCAP",
+      "LIST_SHRS",
+  ]
+  for col in numeric_cols:
+    if col in df.columns:
+      df[col] = pd.to_numeric(df[col].astype(str).str.replace(",", "", regex=False), errors="coerce")
+  if "SECT_TP_NM" in df.columns:
+    df["SECT_TP_NM"] = df["SECT_TP_NM"].mask(df["SECT_TP_NM"] == "")
 
-  _krx_logged_in = True
-  print("✅ KRX 로그인 성공! 세션 쿠키가 확보되었습니다.")
-  return True
+  df = df.sort_values("MKTCAP", ascending=False)
+  cols_map = {
+      "ISU_SRT_CD": "Code",
+      "ISU_ABBRV": "Name",
+      "TDD_CLSPRC": "Close",
+      "SECT_TP_NM": "Dept",
+      "FLUC_TP_CD": "ChangeCode",
+      "CMPPREVDD_PRC": "Changes",
+      "FLUC_RT": "ChangesRatio",
+      "ACC_TRDVOL": "Volume",
+      "ACC_TRDVAL": "Amount",
+      "TDD_OPNPRC": "Open",
+      "TDD_HGPRC": "High",
+      "TDD_LWPRC": "Low",
+      "MKTCAP": "Marcap",
+      "LIST_SHRS": "Stocks",
+      "MKT_NM": "Market",
+      "MKT_ID": "MarketId",
+  }
+  df = df.rename(columns=cols_map).reset_index(drop=True)
+  return df
 
 
-def fetch_krx_listing(market: str):
-  """KRX 종목 리스트를 KRX 직접 조회 우선으로 가져오고, 실패 시 캐시로 폴백합니다.
+def fetch_krx_listing(market: str, date_str: str | None = None):
+  """KRX 종목 리스트를 data.krx.co.kr에서 로그인 및 캐시 폴백 없이 직접 조회합니다.
 
-  1. KRX_ID/KRX_PW가 설정된 경우 최초 1회 로그인 후 KrxMarcapListing / KrxStockListing으로
-     KRX 실시간 데이터를 직접 조회합니다. (fdr_krx_data_cache의 404 및 장전 빈 스냅샷 방지)
-  2. 직접 조회가 불가능하거나 실패하면 fdr.StockListing(market) 캐시로 폴백하되,
-     Marcap/Close 유효성 검증을 통과한 데이터만 반환합니다.
+  - finance-datareader>=0.9.210부터 KRX 로그인 폐지에 맞춰 KrxMarcapListing/KrxStockListing이
+    data.krx.co.kr을 직접 호출합니다.
+  - date_str(YYYY-MM-DD 또는 YYYYMMDD)이 지정된 시세 조회는 해당 거래일(trdDd) 데이터를 직접 조회합니다.
   """
   market_upper = market.upper()
   is_marcap = market_upper in _MARCAP_MARKETS
   is_desc = market_upper in _DESC_MARKETS
 
-  if (is_marcap or is_desc) and _ensure_krx_login():
-    try:
-      from FinanceDataReader.krx.listing import KrxMarcapListing, KrxStockListing
+  if is_marcap:
+    if date_str:
+      df = _fetch_krx_marcap_by_date(market_upper, date_str)
+    else:
+      from FinanceDataReader.krx.listing import KrxMarcapListing
 
-      if is_marcap:
-        df = KrxMarcapListing(market_upper).read()
-        df = _normalize_listing_columns(df)
-        df = _apply_fdr_workarounds(df)
-        _validate_marcap_listing(df, market_upper)
-        return df
+      df = KrxMarcapListing(market_upper).read()
+    df = _normalize_listing_columns(df)
+    df = _apply_fdr_workarounds(df)
+    _validate_marcap_listing(df, market_upper)
+    return df
 
-      df = KrxStockListing(market_upper).read()
-      if df is None or df.empty:
-        raise ValueError(f"{market_upper} 종목 설명 리스트가 비어 있습니다.")
-      return df
-    except Exception as direct_err:
-      print(
-          f"⚠️ KRX 직접 조회 실패 ({market_upper}: {direct_err}), "
-          "fdr.StockListing 캐시로 폴백합니다."
-      )
+  if is_desc:
+    from FinanceDataReader.krx.listing import KrxStockListing
+
+    df = KrxStockListing(market_upper).read()
+    if df is None or df.empty:
+      raise ValueError(f"{market_upper} 종목 설명 리스트가 비어 있습니다.")
+    return df
 
   df = fdr.StockListing(market_upper)
   df = _normalize_listing_columns(df)
-  if is_marcap:
-    df = _apply_fdr_workarounds(df)
-    _validate_marcap_listing(df, market_upper)
   return df
