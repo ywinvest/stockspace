@@ -1,126 +1,162 @@
-<div class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-primary/30 rounded-none md:rounded-xl shadow-md overflow-hidden"
-     x-data='sectorStocksTreemap({{ stock_treemap_items | tojson }})'>
-
-    <!-- Drilldown Header / Breadcrumb -->
-    <div class="px-4 sm:px-5 py-3 border-b border-base-200 bg-primary/5 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 text-sm font-bold min-w-0">
-            <span class="text-base-content/55 shrink-0">{{ sector_name or '섹터' }}</span>
-            {% if industry_group_name %}
-            <span class="text-base-content/35">/</span>
-            <span class="text-base-content font-extrabold truncate">{{ industry_group_name }}</span>
-            {% endif %}
-            {% if industry_name %}
-            <span class="text-base-content/35">/</span>
-            <span class="text-primary font-bold truncate">{{ industry_name }}</span>
-            {% endif %}
-            <span class="badge badge-sm badge-primary badge-soft font-mono ml-1">{{ total_count }}종목</span>
-        </div>
-
-        <div class="flex items-center gap-2">
-            <div class="inline-flex items-center rounded-lg bg-base-200 p-0.5 text-[11px] font-semibold">
-                <button type="button"
-                        @click="colorMetric = 'changes_ratio'"
-                        class="px-2 py-0.5 rounded-md cursor-pointer"
-                        :class="colorMetric === 'changes_ratio' ? 'bg-base-100 text-base-content shadow-xs font-bold' : 'text-base-content/60'">
-                    등락률
-                </button>
-                <button type="button"
-                        @click="colorMetric = 'avg_rs'"
-                        class="px-2 py-0.5 rounded-md cursor-pointer"
-                        :class="colorMetric === 'avg_rs' ? 'bg-base-100 text-base-content shadow-xs font-bold' : 'text-base-content/60'">
-                    RS
-                </button>
-            </div>
-            <button type="button"
-                    @click="const el = document.getElementById('sector-drilldown-container'); if (el) el.innerHTML = '';"
-                    aria-label="드릴다운 닫기"
-                    class="btn btn-xs btn-ghost btn-circle">
-                ✕
-            </button>
-        </div>
-    </div>
-
+<div x-data='sectorStocksTreemap({{ stocks | tojson }})'>
     {% if not stocks %}
-    <div class="py-12 text-center text-sm text-base-content/55">
+    <div class="py-14 text-center text-sm text-base-content/55">
         해당 조건에 표시할 소속 종목이 없습니다.
     </div>
     {% else %}
-    <!-- Constituent Stock Treemap (Top 40 by Marcap) -->
-    <div class="p-2.5 sm:p-3.5 border-b border-base-200 bg-base-200/35">
-        <div x-ref="stocksCanvas"
-             class="relative w-full h-[220px] sm:h-[260px] select-none overflow-hidden rounded-lg">
-            <template x-for="tile in tiles" :key="tile.code">
+    <!-- 4th-Level Stock Card Grid View -->
+    <div x-show="viewMode === 'card'" class="p-3 sm:p-4 bg-base-200/35">
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5">
+            <template x-for="st in visibleStockCards" :key="'st-card-' + st.code">
                 <button type="button"
-                        @click="openStock(tile)"
-                        :aria-label="`${tile.name} ${fmtPct(tile.changes_ratio)} RS ${tile.rs}`"
-                        class="absolute box-border p-[1.5px] text-left cursor-pointer group"
-                        :style="`left:${tile.x}px; top:${tile.y}px; width:${tile.w}px; height:${tile.h}px;`">
-                    <div class="w-full h-full rounded-[4px] px-1 py-0.5 flex flex-col justify-center items-center text-center transition-all group-hover:brightness-110 overflow-hidden"
-                         :style="`background-color:${tile.bg}; color:${tile.fg};`">
-                        <template x-if="tile.showLabel">
-                            <span class="font-bold leading-tight truncate max-w-full w-full"
-                                  :style="`font-size:${tile.titlePx}px;`"
-                                  x-text="tile.name"></span>
-                        </template>
-                        <template x-if="tile.showMetric">
-                            <span class="font-mono font-extrabold mt-0.5 leading-none truncate max-w-full"
-                                  :style="`color:${tile.subFg}; font-size:${tile.metricPx}px;`"
-                                  x-text="colorMetric === 'avg_rs' ? ('RS ' + tile.rs.toFixed(0)) : fmtPct(tile.changes_ratio)"></span>
-                        </template>
+                        @click="openStock(st)"
+                        :title="`${st.name} (${st.code})`"
+                        class="relative overflow-hidden rounded-xl border text-left p-2.5 sm:p-3 transition-all hover:shadow-md active:scale-[0.98] cursor-pointer flex flex-col justify-between min-h-[104px] sm:min-h-[112px]"
+                        :class="stockBgTint(st)">
+                    <span aria-hidden="true"
+                          class="absolute left-0 top-0 bottom-0 w-[3.5px]"
+                          :style="`background-color:${stockBarColor(st)};`"></span>
+
+                    <div class="pl-1 space-y-0.5 min-w-0">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs sm:text-[13px] font-extrabold text-base-content truncate"
+                                  x-text="st.name"></span>
+                            <template x-if="st.is_all_time_high">
+                                <span class="badge badge-xs badge-error badge-soft font-mono font-bold shrink-0">ATH</span>
+                            </template>
+                            <template x-if="!st.is_all_time_high && st.is_52w_high">
+                                <span class="badge badge-xs badge-warning badge-soft font-mono font-bold shrink-0">52W</span>
+                            </template>
+                        </div>
+                        <div class="font-mono text-[11px] font-semibold text-base-content/65 truncate"
+                             x-text="sizeMetric === 'marcap' ? st.marcap_formatted : st.amount_formatted"></div>
+                        <div class="font-mono text-[10px] sm:text-[11px] text-base-content/50 truncate"
+                             x-text="`${fmtPrice(st.close)}원`"></div>
+                    </div>
+
+                    <div class="pl-1 pt-2 flex items-baseline justify-between gap-1">
+                        <span class="font-mono text-sm sm:text-base font-extrabold leading-none"
+                              :class="colorMetric === 'avg_rs'
+                                  ? 'text-primary'
+                                  : (st.changes_ratio > 0 ? 'text-error' : (st.changes_ratio < 0 ? 'text-info' : 'text-base-content/60'))"
+                              x-text="colorMetric === 'avg_rs' ? ('RS ' + (st.rs > 0 ? st.rs.toFixed(0) : '-')) : fmtPct(st.changes_ratio)"></span>
+                        <span class="font-mono text-[10px] font-semibold text-base-content/50 shrink-0 hidden sm:inline"
+                              x-text="colorMetric === 'avg_rs' ? fmtPct(st.changes_ratio) : (st.rs > 0 ? 'RS ' + st.rs.toFixed(0) : 'RS -')"></span>
                     </div>
                 </button>
             </template>
         </div>
-        <div class="mt-1.5 flex items-center justify-between text-[11px] text-base-content/50 px-1">
-            <span>시가총액 상위 {{ stock_treemap_items | length }}개 종목 히트맵 · 종목 클릭 시 상세 드로어 오픈</span>
+
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-base-content/55 px-1">
+            <span>종목 카드 클릭 시 상세 드로어 오픈</span>
+            <div class="flex items-center gap-2">
+                <template x-if="items.length > 30">
+                    <button type="button"
+                            @click="showAllCards = !showAllCards"
+                            class="btn btn-xs btn-ghost text-primary font-semibold px-2"
+                            x-text="showAllCards ? '상위 30종목만 보기' : `전체 ${items.length}종목 모두 보기`"></button>
+                </template>
+                <span class="font-mono">총 {{ total_count }}종목</span>
+            </div>
         </div>
     </div>
 
-    <!-- Constituent Stocks Table -->
-    <div class="overflow-x-auto max-h-[380px] overflow-y-auto">
-        <table class="table table-sm w-full">
-            <thead class="sticky top-0 z-10 bg-base-100 text-xs text-base-content/60 border-b border-base-200">
-                <tr>
-                    <th class="w-10 text-center">#</th>
-                    <th>종목명</th>
-                    <th class="text-right">현재가</th>
-                    <th class="text-right">등락률</th>
-                    <th class="text-right">RS</th>
-                    <th class="text-right hidden sm:table-cell">시가총액</th>
-                    <th class="text-right hidden sm:table-cell">거래대금</th>
-                    <th class="text-right hidden md:table-cell">비중</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-base-200">
-                {% for s in stocks %}
-                <tr class="hover:bg-base-200/60 transition-colors cursor-pointer"
-                    @click='openStock({{ s | tojson }})'>
-                    <td class="text-center font-mono text-xs text-base-content/45">{{ s.rank }}</td>
-                    <td>
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="font-bold text-base-content">{{ s.name }}</span>
-                            {% if s.is_all_time_high %}
-                            <span class="badge badge-xs badge-error badge-soft font-mono font-bold">ATH</span>
-                            {% elif s.is_52w_high %}
-                            <span class="badge badge-xs badge-warning badge-soft font-mono font-bold">52WH</span>
-                            {% endif %}
+    <!-- 4th-Level Stock Treemap Heatmap View -->
+    <div x-show="viewMode === 'heatmap'" x-cloak class="p-2.5 sm:p-3.5 bg-base-200/40">
+        <div x-ref="stocksCanvas"
+             class="relative w-full h-[340px] sm:h-[460px] lg:h-[520px] select-none overflow-hidden rounded-lg"
+             @mouseleave="hideStockTooltip()">
+            <template x-for="tile in tiles" :key="'st-tile-' + tile.code">
+                <button type="button"
+                        @click="openStock(tile)"
+                        @mouseenter="showStockTooltip(tile, $event)"
+                        @mousemove="moveStockTooltip($event)"
+                        :aria-label="`${tile.name} ${fmtPct(tile.changes_ratio)} RS ${tile.rs}`"
+                        class="absolute box-border p-[2px] text-left cursor-pointer group"
+                        :style="`left:${tile.x}px; top:${tile.y}px; width:${tile.w}px; height:${tile.h}px;`">
+                    <div class="w-full h-full rounded-md px-1.5 py-1 flex flex-col justify-center items-center text-center transition-all duration-150 group-hover:brightness-110 active:scale-[0.98] overflow-hidden"
+                         :style="`background-color:${tile.bg}; color:${tile.fg};`">
+                        <template x-if="tile.showLabel">
+                            <span class="font-extrabold leading-tight max-w-full overflow-hidden text-ellipsis"
+                                  :class="tile.singleLine ? 'whitespace-nowrap block w-full' : 'line-clamp-2 break-keep w-full'"
+                                  :style="`font-size:${tile.titlePx}px;`"
+                                  x-text="tile.name"></span>
+                        </template>
+                        <template x-if="tile.showMetric">
+                            <span class="font-mono font-bold mt-0.5 leading-none max-w-full truncate"
+                                  :style="`color:${tile.subFg}; font-size:${tile.metricPx}px;`"
+                                  x-text="colorMetric === 'avg_rs' ? ('RS ' + (tile.rs > 0 ? tile.rs.toFixed(0) : '-')) : fmtPct(tile.changes_ratio)"></span>
+                        </template>
+                        <template x-if="tile.showSecondary">
+                            <span class="font-mono mt-0.5 opacity-80 leading-none max-w-full truncate"
+                                  :style="`color:${tile.subFg}; font-size:${tile.subPx}px;`"
+                                  x-text="colorMetric === 'avg_rs' ? fmtPct(tile.changes_ratio) : (tile.rs > 0 ? 'RS ' + tile.rs.toFixed(0) : '')"></span>
+                        </template>
+                    </div>
+                </button>
+            </template>
+
+            <!-- Floating Stock Hover Tooltip -->
+            <div x-show="hoveredStock && !isMobile"
+                 x-cloak
+                 class="pointer-events-none absolute z-40 w-[224px] rounded-xl bg-base-100/95 backdrop-blur-md border border-base-300 shadow-xl p-3 text-xs"
+                 :style="`left:${stockTooltipX}px; top:${stockTooltipY}px;`">
+                <template x-if="hoveredStock">
+                    <div class="space-y-1.5">
+                        <div>
+                            <div class="text-[10px] font-mono text-base-content/55"
+                                 x-text="`${hoveredStock.code} · ${hoveredStock.market}`"></div>
+                            <div class="text-sm font-extrabold text-base-content leading-snug"
+                                 x-text="hoveredStock.name"></div>
                         </div>
-                        <div class="text-[10px] font-mono text-base-content/50">{{ s.code }} · {{ s.market }}</div>
-                    </td>
-                    <td class="text-right font-mono text-xs sm:text-sm font-semibold">{{ "{:,}".format(s.close) }}</td>
-                    <td class="text-right font-mono text-xs sm:text-sm font-bold {% if s.changes_ratio > 0 %}text-error{% elif s.changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">
-                        {{ "%+.2f"|format(s.changes_ratio) }}%
-                    </td>
-                    <td class="text-right font-mono text-xs sm:text-sm font-extrabold {% if s.rs >= 80 %}text-primary{% else %}text-base-content/75{% endif %}">
-                        {{ "%.0f"|format(s.rs) if s.rs > 0 else '-' }}
-                    </td>
-                    <td class="text-right font-mono text-xs text-base-content/75 hidden sm:table-cell">{{ s.marcap_formatted }}</td>
-                    <td class="text-right font-mono text-xs text-base-content/75 hidden sm:table-cell">{{ s.amount_formatted }}</td>
-                    <td class="text-right font-mono text-xs text-base-content/60 hidden md:table-cell">{{ "%.1f"|format(s.wgt) }}%</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                        <div class="grid grid-cols-2 gap-x-2 gap-y-1 pt-1 border-t border-base-200 font-mono">
+                            <span class="text-base-content/60 font-sans">현재가</span>
+                            <span class="text-right font-semibold text-base-content"
+                                  x-text="`${fmtPrice(hoveredStock.close)}원`"></span>
+                            <span class="text-base-content/60 font-sans">등락률</span>
+                            <span class="text-right font-bold"
+                                  :class="hoveredStock.changes_ratio > 0 ? 'text-error' : (hoveredStock.changes_ratio < 0 ? 'text-info' : 'text-base-content/70')"
+                                  x-text="fmtPct(hoveredStock.changes_ratio)"></span>
+                            <span class="text-base-content/60 font-sans">RS</span>
+                            <span class="text-right font-bold text-primary"
+                                  x-text="hoveredStock.rs > 0 ? hoveredStock.rs.toFixed(0) : '-'"></span>
+                            <span class="text-base-content/60 font-sans">시가총액</span>
+                            <span class="text-right font-semibold text-base-content"
+                                  x-text="hoveredStock.marcap_formatted"></span>
+                            <span class="text-base-content/60 font-sans">거래대금</span>
+                            <span class="text-right font-semibold text-base-content"
+                                  x-text="hoveredStock.amount_formatted"></span>
+                        </div>
+                        <div class="pt-1 border-t border-base-200 text-[10px] font-semibold text-primary/80">
+                            클릭하여 종목 상세 보기 →
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-base-content/60 px-1">
+            <template x-if="colorMetric === 'changes_ratio'">
+                <div class="flex items-center gap-1.5 font-mono">
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#1D4ED8]"></span>-3%↓</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#60A5FA]"></span>-1%</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-base-300"></span>0%</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#FB7185]"></span>+1%</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#E11D48]"></span>+3%↑</span>
+                </div>
+            </template>
+            <template x-if="colorMetric === 'avg_rs'">
+                <div class="flex items-center gap-1.5 font-mono">
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#475569]"></span>RS 35↓</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-base-300"></span>50</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#F59E0B]"></span>60</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#EA580C]"></span>70</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#DC2626]"></span>75↑</span>
+                </div>
+            </template>
+            <span class="font-mono"
+                  x-text="items.length > 35 ? `상위 35 / 총 ${items.length}종목` : `총 ${items.length}종목`"></span>
+        </div>
     </div>
     {% endif %}
 </div>

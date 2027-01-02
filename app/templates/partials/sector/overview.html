@@ -94,7 +94,7 @@
             </div>
         </div>
 
-        <!-- Shared Zoom-In Breadcrumb Bar (Card & Heatmap) -->
+        <!-- Shared Zoom-In Breadcrumb Bar (Card & Heatmap, Levels 1 -> 4) -->
         <div x-show="isZoomed"
              x-cloak
              class="px-4 sm:px-5 py-2 bg-primary/[0.06] border-b border-base-200 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -116,29 +116,45 @@
                         <button type="button"
                                 @click="zoomToSector(zoomedSectorObj.sector_code)"
                                 class="truncate cursor-pointer"
-                                :class="zoomedIndustryGroupObj ? 'text-primary hover:underline' : 'text-base-content font-extrabold'"
+                                :class="(zoomedIndustryGroupObj || stockZoomActive) ? 'text-primary hover:underline' : 'text-base-content font-extrabold'"
                                 x-text="zoomedSectorObj.sector_name"></button>
                     </span>
                 </template>
                 <template x-if="zoomedIndustryGroupObj">
                     <span class="inline-flex items-center gap-1.5 min-w-0">
                         <span class="text-base-content/40">/</span>
-                        <span class="text-base-content font-extrabold truncate" x-text="zoomedIndustryGroupObj.industry_group_name"></span>
+                        <button type="button"
+                                @click="zoomedIndustryGroupObj.child_count > 1 ? zoomToIndustryGroup(zoomedIndustryGroupObj) : null"
+                                class="truncate"
+                                :class="(zoomStockLabel && zoomedIndustryGroupObj.child_count > 1) ? 'text-primary hover:underline cursor-pointer' : 'text-base-content font-extrabold'"
+                                x-text="zoomedIndustryGroupObj.industry_group_name"></button>
                     </span>
                 </template>
-                <span class="badge badge-xs badge-ghost font-mono text-[10px] shrink-0"
+                <template x-if="zoomStockLabel">
+                    <span class="inline-flex items-center gap-1.5 min-w-0">
+                        <span class="text-base-content/40">/</span>
+                        <span class="text-base-content font-extrabold truncate" x-text="zoomStockLabel"></span>
+                    </span>
+                </template>
+                <span x-show="!stockZoomActive"
+                      class="badge badge-xs badge-ghost font-mono text-[10px] shrink-0"
                       x-text="`${currentItems.length}개 ${effectiveLevelLabel}`"></span>
+                <span x-show="stockZoomActive"
+                      class="badge badge-xs badge-primary badge-soft font-mono text-[10px] shrink-0">
+                    종목
+                </span>
             </div>
 
-            <button type="button"
+            <button x-show="!stockZoomActive"
+                    type="button"
                     @click="loadZoomedStocks()"
                     class="btn btn-xs btn-primary btn-soft rounded-full font-semibold shrink-0">
-                전체 종목 보기
+                종목 줌인
             </button>
         </div>
 
-        <!-- Card Grid View (Default) -->
-        <div x-show="viewMode === 'card'" class="p-3 sm:p-4 bg-base-200/35">
+        <!-- Card Grid View (Levels 1-3, Default) -->
+        <div x-show="viewMode === 'card' && !stockZoomActive" class="p-3 sm:p-4 bg-base-200/35">
             <!-- Sector Quick Filter Chips when browsing all 77 Level 3 industries -->
             <div x-show="!isZoomed && level === 'industry'"
                  x-cloak
@@ -206,8 +222,8 @@
             </div>
         </div>
 
-        <!-- Treemap Heatmap View -->
-        <div x-show="viewMode === 'heatmap'" x-cloak class="p-2.5 sm:p-3.5 bg-base-200/40">
+        <!-- Treemap Heatmap View (Levels 1-3) -->
+        <div x-show="viewMode === 'heatmap' && !stockZoomActive" x-cloak class="p-2.5 sm:p-3.5 bg-base-200/40">
             <div x-ref="treemapCanvas"
                  class="relative w-full h-[340px] sm:h-[460px] lg:h-[520px] select-none overflow-hidden rounded-lg"
                  @mouseleave="hideTooltip()">
@@ -366,12 +382,19 @@
                 <span class="font-mono">총 {{ summary.total_stocks }}종목</span>
             </div>
         </div>
+
+        <!-- 4th-Level Stock Zoom-In Canvas Slot (Loaded via HTMX) -->
+        <div x-show="stockZoomActive" x-cloak>
+            <div x-show="stockZoomLoading"
+                 class="py-16 flex flex-col items-center justify-center gap-2 text-xs text-base-content/55 bg-base-200/35">
+                <span class="loading loading-spinner loading-md text-primary"></span>
+                <span>소속 종목을 불러오는 중입니다...</span>
+            </div>
+            <div id="sector-stocks-canvas-slot"></div>
+        </div>
     </section>
 
-    <!-- 2. Constituent Stocks Drilldown Slot (Loaded via HTMX when an industry is selected) -->
-    <div id="sector-drilldown-container" class="scroll-mt-36"></div>
-
-    <!-- 3. Compact 3-Card Insight KPIs -->
+    <!-- 2. Compact 3-Card Insight KPIs -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {% set top_rs = summary.top_rs_industry %}
         <button type="button"

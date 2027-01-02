@@ -282,6 +282,11 @@
 
             zoomSectorCode: '',
             zoomIndustryGroupCode: '',
+            zoomIndustryCode: '',
+            zoomStockLabel: '',
+            stockZoomActive: false,
+            stockZoomLoading: false,
+            _zoomedFromLevel: '',
             selectedSectorChip: '',
             activeStockCode: '',
             activeStockName: '',
@@ -341,7 +346,7 @@
                 if (this.viewMode === mode) return;
                 this.viewMode = mode;
                 this.hovered = null;
-                if (mode === 'heatmap') {
+                if (mode === 'heatmap' && !this.stockZoomActive) {
                     this.$nextTick(() => {
                         if (this._measureFn) this._measureFn();
                         if (typeof ResizeObserver !== 'undefined' && this.$refs.treemapCanvas && !this._resizeObs) {
@@ -355,6 +360,7 @@
             setLevel(nextLevel) {
                 if (!['sector', 'industry_group', 'industry'].includes(nextLevel)) return;
                 this.level = nextLevel;
+                this.clearStockZoom();
                 this.zoomSectorCode = '';
                 this.zoomIndustryGroupCode = '';
                 this.selectedSectorChip = '';
@@ -384,7 +390,7 @@
             },
 
             get isZoomed() {
-                return Boolean(this.zoomSectorCode || this.zoomIndustryGroupCode);
+                return Boolean(this.zoomSectorCode || this.zoomIndustryGroupCode || this.stockZoomActive);
             },
 
             get effectiveLevel() {
@@ -604,7 +610,26 @@
                 });
             },
 
+            clearStockZoom() {
+                this.stockZoomActive = false;
+                this.stockZoomLoading = false;
+                this.zoomIndustryCode = '';
+                this.zoomStockLabel = '';
+                this._zoomedFromLevel = '';
+                this.activeStockCode = '';
+                this.activeStockName = '';
+                this.activeSectorName = '';
+                const slot = document.getElementById('sector-stocks-canvas-slot');
+                if (slot) slot.innerHTML = '';
+                if (this.viewMode === 'heatmap') {
+                    this.$nextTick(() => {
+                        if (this._measureFn) this._measureFn();
+                    });
+                }
+            },
+
             resetZoom() {
+                this.clearStockZoom();
                 this.zoomSectorCode = '';
                 this.zoomIndustryGroupCode = '';
                 this.selectedSectorChip = '';
@@ -613,6 +638,7 @@
 
             zoomToSector(sectorCode) {
                 if (!sectorCode) return;
+                this.clearStockZoom();
                 this.zoomSectorCode = sectorCode;
                 this.zoomIndustryGroupCode = '';
                 this.selectedSectorChip = sectorCode;
@@ -621,6 +647,7 @@
 
             zoomToIndustryGroup(group) {
                 if (!group || !group.industry_group_code) return;
+                this.clearStockZoom();
                 this.zoomSectorCode = group.sector_code || '';
                 this.zoomIndustryGroupCode = group.industry_group_code;
                 this.selectedSectorChip = group.sector_code || '';
@@ -628,6 +655,23 @@
             },
 
             zoomOutOneStep() {
+                if (this.stockZoomActive) {
+                    const prevFrom = this._zoomedFromLevel;
+                    this.clearStockZoom();
+                    if (prevFrom === 'industry_top') {
+                        this.zoomSectorCode = '';
+                        this.zoomIndustryGroupCode = '';
+                        this.selectedSectorChip = '';
+                    } else if (prevFrom === 'single_group') {
+                        this.zoomIndustryGroupCode = '';
+                        if (this.level !== 'sector' && !this.isMobile) {
+                            this.zoomSectorCode = '';
+                            this.selectedSectorChip = '';
+                        }
+                    }
+                    this.hovered = null;
+                    return;
+                }
                 if (this.zoomIndustryGroupCode) {
                     this.zoomIndustryGroupCode = '';
                     if (this.level !== 'sector' && !this.isMobile) {
@@ -660,6 +704,9 @@
                         this.zoomToIndustryGroup(item);
                         return;
                     }
+                    this.zoomSectorCode = item.sector_code || '';
+                    this.zoomIndustryGroupCode = item.industry_group_code;
+                    this._zoomedFromLevel = 'single_group';
                     this.loadStocks({
                         industry_group_code: item.industry_group_code,
                         code: item.industry_group_code,
@@ -669,6 +716,11 @@
                     return;
                 }
 
+                const wasTopIndustry = !this.zoomSectorCode && !this.zoomIndustryGroupCode && this.level === 'industry';
+                this.zoomSectorCode = item.sector_code || this.zoomSectorCode;
+                this.zoomIndustryGroupCode = item.industry_group_code || this.zoomIndustryGroupCode;
+                this.zoomIndustryCode = item.industry_code || '';
+                this._zoomedFromLevel = wasTopIndustry ? 'industry_top' : 'industry_child';
                 this.loadStocks({
                     industry_code: item.industry_code,
                     industry_group_code: item.industry_group_code,
@@ -686,6 +738,7 @@
             loadZoomedStocks() {
                 if (this.zoomedIndustryGroupObj) {
                     const g = this.zoomedIndustryGroupObj;
+                    this._zoomedFromLevel = 'group_all';
                     this.loadStocks({
                         industry_group_code: g.industry_group_code,
                         code: g.industry_group_code,
@@ -694,6 +747,7 @@
                     });
                 } else if (this.zoomedSectorObj) {
                     const s = this.zoomedSectorObj;
+                    this._zoomedFromLevel = 'sector_all';
                     this.loadStocks({
                         sector_code: s.sector_code,
                         code: s.sector_code,
@@ -708,6 +762,9 @@
                 this.activeStockCode = code || industry_code || industry_group_code || sector_code;
                 this.activeStockName = name;
                 this.activeSectorName = sector_name;
+                this.zoomStockLabel = industry_code ? name : '';
+                this.stockZoomActive = true;
+                this.stockZoomLoading = true;
                 this.hovered = null;
 
                 const params = new URLSearchParams();
@@ -721,25 +778,23 @@
                 params.set('market', this.market);
                 if (this.date) params.set('date', this.date);
 
-                const target = document.getElementById('sector-drilldown-container');
+                const target = document.getElementById('sector-stocks-canvas-slot');
                 if (window.htmx && target) {
+                    target.innerHTML = '';
                     window.htmx.ajax('GET', `/partials/sectors/stocks?${params.toString()}`, {
-                        source: '#sector-drilldown-container',
-                        target: '#sector-drilldown-container',
+                        source: '#sector-stocks-canvas-slot',
+                        target: '#sector-stocks-canvas-slot',
                         swap: 'innerHTML',
+                    }).finally(() => {
+                        this.stockZoomLoading = false;
                     });
-                    this.$nextTick(() => {
-                        target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                    });
+                } else {
+                    this.stockZoomLoading = false;
                 }
             },
 
             closeDrilldown() {
-                this.activeStockCode = '';
-                this.activeStockName = '';
-                this.activeSectorName = '';
-                const target = document.getElementById('sector-drilldown-container');
-                if (target) target.innerHTML = '';
+                this.zoomOutOneStep();
             },
 
             showTooltip(item, evt) {
@@ -795,48 +850,82 @@
 
         Alpine.data('sectorStocksTreemap', (items) => ({
             items: items || [],
-            sizeMetric: 'marcap',
-            colorMetric: 'changes_ratio',
-            dark: isDarkTheme(),
-            containerW: 0,
-            containerH: 0,
+            showAllCards: false,
+            stockCanvasW: 0,
+            stockCanvasH: 0,
+            hoveredStock: null,
+            stockTooltipX: 0,
+            stockTooltipY: 0,
             _resizeObs: null,
-            _themeObs: null,
+            _measureFn: null,
 
             init() {
                 const measure = () => {
                     const el = this.$refs.stocksCanvas;
-                    if (el) {
-                        this.containerW = el.clientWidth;
-                        this.containerH = el.clientHeight;
+                    if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+                        this.stockCanvasW = el.clientWidth;
+                        this.stockCanvasH = el.clientHeight;
                     }
                 };
+                this._measureFn = measure;
                 this.$nextTick(measure);
+
                 if (typeof ResizeObserver !== 'undefined' && this.$refs.stocksCanvas) {
                     this._resizeObs = new ResizeObserver(measure);
                     this._resizeObs.observe(this.$refs.stocksCanvas);
                 }
-                if (typeof MutationObserver !== 'undefined') {
-                    this._themeObs = new MutationObserver(() => {
-                        this.dark = isDarkTheme();
-                    });
-                    this._themeObs.observe(document.documentElement, {
-                        attributes: true,
-                        attributeFilter: ['data-theme'],
-                    });
-                }
+                window.addEventListener('resize', measure, { passive: true });
+
+                this.$watch('viewMode', (mode) => {
+                    this.hoveredStock = null;
+                    if (mode === 'heatmap') {
+                        this.$nextTick(() => {
+                            if (this._measureFn) this._measureFn();
+                            if (typeof ResizeObserver !== 'undefined' && this.$refs.stocksCanvas && !this._resizeObs) {
+                                this._resizeObs = new ResizeObserver(this._measureFn);
+                                this._resizeObs.observe(this.$refs.stocksCanvas);
+                            }
+                        });
+                    }
+                });
             },
 
             destroy() {
                 if (this._resizeObs) this._resizeObs.disconnect();
-                if (this._themeObs) this._themeObs.disconnect();
+            },
+
+            get sortedStocks() {
+                const sizeKey = this.sizeMetric === 'marcap' ? 'marcap' : 'amount';
+                return [...this.items].sort((a, b) => (Number(b[sizeKey]) || 0) - (Number(a[sizeKey]) || 0));
+            },
+
+            get visibleStockCards() {
+                const sorted = this.sortedStocks;
+                return this.showAllCards ? sorted : sorted.slice(0, 30);
+            },
+
+            stockBarColor(st) {
+                const val = this.colorMetric === 'avg_rs' ? st.rs : st.changes_ratio;
+                return getTilePalette(this.colorMetric, val, this.dark).bg;
+            },
+
+            stockBgTint(st) {
+                if (this.colorMetric === 'avg_rs') {
+                    if (st.rs >= 80) return 'bg-error/[0.06] border-error/25';
+                    if (st.rs >= 65) return 'bg-warning/[0.06] border-warning/25';
+                    return 'bg-base-100 border-base-200';
+                }
+                if (st.changes_ratio >= 0.35) return 'bg-error/[0.06] border-error/25';
+                if (st.changes_ratio <= -0.35) return 'bg-info/[0.06] border-info/25';
+                return 'bg-base-100 border-base-200';
             },
 
             get tiles() {
-                if (this.containerW <= 0 || this.containerH <= 0 || !this.items.length) return [];
+                if (this.stockCanvasW <= 0 || this.stockCanvasH <= 0 || !this.items.length) return [];
                 const sizeKey = this.sizeMetric === 'amount' ? 'amount' : 'marcap';
-                const inputs = this.items.map((s) => ({ ...s, _val: s[sizeKey] || 0 }));
-                return layoutSquarified(inputs, 0, 0, this.containerW, this.containerH).map((r) => {
+                const topItems = this.sortedStocks.slice(0, 35);
+                const inputs = topItems.map((s) => ({ ...s, _val: Number(s[sizeKey]) || 0 }));
+                return layoutSquarified(inputs, 0, 0, this.stockCanvasW, this.stockCanvasH).map((r) => {
                     const st = r.item;
                     const colorVal = this.colorMetric === 'avg_rs' ? st.rs : st.changes_ratio;
                     const palette = getTilePalette(this.colorMetric, colorVal, this.dark);
@@ -855,8 +944,34 @@
                 });
             },
 
+            showStockTooltip(item, evt) {
+                if (this.isMobile) return;
+                this.hoveredStock = item;
+                this.moveStockTooltip(evt);
+            },
+
+            moveStockTooltip(evt) {
+                if (!this.hoveredStock || !this.$refs.stocksCanvas) return;
+                const rect = this.$refs.stocksCanvas.getBoundingClientRect();
+                const rawX = evt.clientX - rect.left + 14;
+                const rawY = evt.clientY - rect.top + 14;
+                const maxW = Math.max(0, rect.width - 235);
+                const maxH = Math.max(0, rect.height - 155);
+                this.stockTooltipX = Math.max(8, Math.min(rawX, maxW));
+                this.stockTooltipY = Math.max(8, Math.min(rawY, maxH));
+            },
+
+            hideStockTooltip() {
+                this.hoveredStock = null;
+            },
+
             openStock(item) {
+                this.hoveredStock = null;
                 openStockDrawerFromItem(item);
+            },
+
+            fmtPrice(v) {
+                return Number(v || 0).toLocaleString('ko-KR');
             },
 
             fmtPct: formatSignedPct,

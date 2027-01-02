@@ -139,6 +139,7 @@ def test_sector_stocks_partial_returns_pure_fragment(client, monkeypatch):
     assert res.status_code == 200
     assert res.headers["cache-control"] == DATED_PARTIAL_CACHE_HEADERS["Cache-Control"]
     _assert_partial_purity(res.text)
-    assert "반도체와반도체장비" in res.text
-    assert "삼성전자" in res.text
+    assert "005930" in res.text
     assert "sectorStocksTreemap" in res.text
+    assert "visibleStockCards" in res.text
+    assert "<table" not in res.text.lower()
