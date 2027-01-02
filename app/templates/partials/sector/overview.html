@@ -1,3 +1,4 @@
+{% from 'partials/_icons.html' import icon %}
 {% from 'partials/_no_data_date.html' import no_data_date_state %}
 <input type="hidden" data-actual-date value="{{ date or '' }}">
 
@@ -12,23 +13,27 @@
         <!-- Toolbar -->
         <div class="px-4 sm:px-5 py-3 border-b border-base-200 flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex items-center gap-2.5 min-w-0">
-                <!-- View Mode Toggle: 카드 (default) | 히트맵 -->
-                <div class="inline-flex items-center rounded-lg bg-base-200 p-0.5 text-xs font-semibold" role="tablist" aria-label="보기 방식">
+                <!-- Icon View Mode Toggle: 카드 (default) | 히트맵 -->
+                <div class="inline-flex items-center rounded-lg bg-base-200 p-0.5" role="tablist" aria-label="보기 방식">
                     <button type="button"
                             role="tab"
+                            aria-label="카드 보기"
+                            title="카드"
                             :aria-selected="viewMode === 'card'"
                             @click="setViewMode('card')"
-                            class="px-3 py-1 rounded-md transition-all cursor-pointer"
-                            :class="viewMode === 'card' ? 'bg-base-100 text-base-content shadow-xs font-extrabold' : 'text-base-content/60 hover:text-base-content'">
-                        카드
+                            class="p-1.5 rounded-md transition-all cursor-pointer inline-flex items-center justify-center"
+                            :class="viewMode === 'card' ? 'bg-base-100 text-base-content shadow-xs' : 'text-base-content/55 hover:text-base-content'">
+                        {{ icon('view_cards', 'h-4 w-4') }}
                     </button>
                     <button type="button"
                             role="tab"
+                            aria-label="히트맵 보기"
+                            title="히트맵"
                             :aria-selected="viewMode === 'heatmap'"
                             @click="setViewMode('heatmap')"
-                            class="px-3 py-1 rounded-md transition-all cursor-pointer"
-                            :class="viewMode === 'heatmap' ? 'bg-base-100 text-base-content shadow-xs font-extrabold' : 'text-base-content/60 hover:text-base-content'">
-                        히트맵
+                            class="p-1.5 rounded-md transition-all cursor-pointer inline-flex items-center justify-center"
+                            :class="viewMode === 'heatmap' ? 'bg-base-100 text-base-content shadow-xs' : 'text-base-content/55 hover:text-base-content'">
+                        {{ icon('view_heatmap', 'h-4 w-4') }}
                     </button>
                 </div>
 

@@ -8,6 +8,9 @@
     {% set subnav_items = [
         {'key': 'sector', 'label': '섹터', 'href': '/sector', 'active': True},
     ] %}
+    {% set date_hx_get = '/partials/sectors/overview' %}
+    {% set date_hx_target = '#sector-overview-container' %}
+    {% set date_hx_indicator = '#sector-loading' %}
     {% include 'partials/_domain_subnav.html' %}
 
     <div class="mobile-panel-body" data-shell-target="sector">
