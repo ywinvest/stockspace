@@ -272,15 +272,19 @@
             date: payload?.date || '',
             market: payload?.market || 'ALL',
             sectors: payload?.sectors || [],
+            industryGroups: payload?.industry_groups || payload?.industries || [],
             industries: payload?.industries || [],
 
             viewMode: 'card',             // 'card' (default) | 'heatmap'
+            level: 'industry_group',      // 'sector' | 'industry_group' (default) | 'industry'
             sizeMetric: 'amount',         // 'amount' (거래대금) | 'marcap' (시가총액)
             colorMetric: 'changes_ratio', // 'changes_ratio' | 'avg_rs'
-            mobileZoomSector: '',
+
+            zoomSectorCode: '',
+            zoomIndustryGroupCode: '',
             selectedSectorChip: '',
-            activeIndustryCode: '',
-            activeIndustryName: '',
+            activeStockCode: '',
+            activeStockName: '',
             activeSectorName: '',
 
             sortCol: 'avg_rs',
@@ -348,6 +352,19 @@
                 }
             },
 
+            setLevel(nextLevel) {
+                if (!['sector', 'industry_group', 'industry'].includes(nextLevel)) return;
+                this.level = nextLevel;
+                this.zoomSectorCode = '';
+                this.zoomIndustryGroupCode = '';
+                this.selectedSectorChip = '';
+                this.hovered = null;
+                if (this.sortCol === '_name') {
+                    this.sortCol = 'avg_rs';
+                    this.sortOrder = 'desc';
+                }
+            },
+
             setSizeMetric(metric) {
                 this.sizeMetric = metric;
             },
@@ -356,45 +373,143 @@
                 this.colorMetric = metric;
             },
 
-            get cardIndustries() {
-                const key = this.sizeMetric === 'marcap' ? 'total_marcap' : 'total_amount';
-                return [...this.industries].sort((a, b) => (Number(b[key]) || 0) - (Number(a[key]) || 0));
+            get zoomedSectorObj() {
+                if (!this.zoomSectorCode) return null;
+                return this.sectors.find((s) => s.sector_code === this.zoomSectorCode) || null;
             },
 
-            cardBarColor(ind) {
-                const val = this.colorMetric === 'avg_rs' ? ind.avg_rs : ind.weighted_changes_ratio;
+            get zoomedIndustryGroupObj() {
+                if (!this.zoomIndustryGroupCode) return null;
+                return this.industryGroups.find((g) => g.industry_group_code === this.zoomIndustryGroupCode) || null;
+            },
+
+            get isZoomed() {
+                return Boolean(this.zoomSectorCode || this.zoomIndustryGroupCode);
+            },
+
+            get effectiveLevel() {
+                if (this.zoomIndustryGroupCode) return 'industry';
+                if (this.zoomSectorCode) {
+                    return this.level === 'industry' ? 'industry' : 'industry_group';
+                }
+                return this.level;
+            },
+
+            get effectiveLevelLabel() {
+                const lvl = this.effectiveLevel;
+                if (lvl === 'sector') return '섹터';
+                if (lvl === 'industry_group') return '산업군';
+                return '업종';
+            },
+
+            itemCode(item, lvl) {
+                const target = lvl || this.effectiveLevel;
+                if (target === 'sector') return item.sector_code;
+                if (target === 'industry_group') return item.industry_group_code;
+                return item.industry_code;
+            },
+
+            itemName(item, lvl) {
+                const target = lvl || this.effectiveLevel;
+                if (target === 'sector') return item.sector_name;
+                if (target === 'industry_group') return item.industry_group_name;
+                return item.industry_name;
+            },
+
+            itemSubLabel(item, lvl) {
+                const target = lvl || this.effectiveLevel;
+                if (target === 'sector') return `${item.child_count || 0}개 산업군`;
+                if (target === 'industry_group') {
+                    return (item.child_count || 0) > 1 ? `${item.child_count}업종` : '';
+                }
+                return '';
+            },
+
+            itemWillZoom(item, lvl) {
+                const target = lvl || this.effectiveLevel;
+                if (target === 'sector') return true;
+                if (target === 'industry_group') return (Number(item.child_count) || 0) > 1;
+                return false;
+            },
+
+            itemParentPath(item, lvl) {
+                const target = lvl || this.effectiveLevel;
+                if (target === 'sector') return '';
+                if (target === 'industry_group') return item.sector_name || '';
+                return item.sector_name && item.industry_group_name
+                    ? `${item.sector_name} > ${item.industry_group_name}`
+                    : (item.industry_group_name || item.sector_name || '');
+            },
+
+            get currentItems() {
+                if (this.zoomIndustryGroupCode) {
+                    return this.industries.filter(
+                        (i) => i.industry_group_code === this.zoomIndustryGroupCode
+                    );
+                }
+                if (this.zoomSectorCode) {
+                    if (this.level === 'industry') {
+                        return this.industries.filter((i) => i.sector_code === this.zoomSectorCode);
+                    }
+                    return this.industryGroups.filter((g) => g.sector_code === this.zoomSectorCode);
+                }
+                if (this.level === 'sector') return this.sectors;
+                if (this.level === 'industry') return this.industries;
+                return this.industryGroups;
+            },
+
+            get visibleCards() {
+                const key = this.sizeMetric === 'marcap' ? 'total_marcap' : 'total_amount';
+                let list = this.currentItems;
+                if (!this.isZoomed && this.level === 'industry' && this.selectedSectorChip) {
+                    list = list.filter((i) => i.sector_code === this.selectedSectorChip);
+                }
+                return [...list].sort((a, b) => (Number(b[key]) || 0) - (Number(a[key]) || 0));
+            },
+
+            cardBarColor(item) {
+                const val = this.colorMetric === 'avg_rs' ? item.avg_rs : item.weighted_changes_ratio;
                 return getTilePalette(this.colorMetric, val, this.dark).bg;
             },
 
-            cardBgTint(ind) {
+            cardBgTint(item) {
                 if (this.colorMetric === 'avg_rs') {
-                    if (ind.avg_rs >= 65) return 'bg-error/[0.06] border-error/25';
-                    if (ind.avg_rs >= 55) return 'bg-warning/[0.06] border-warning/25';
+                    if (item.avg_rs >= 65) return 'bg-error/[0.06] border-error/25';
+                    if (item.avg_rs >= 55) return 'bg-warning/[0.06] border-warning/25';
                     return 'bg-base-100 border-base-200';
                 }
-                if (ind.weighted_changes_ratio >= 0.35) return 'bg-error/[0.06] border-error/25';
-                if (ind.weighted_changes_ratio <= -0.35) return 'bg-info/[0.06] border-info/25';
+                if (item.weighted_changes_ratio >= 0.35) return 'bg-error/[0.06] border-error/25';
+                if (item.weighted_changes_ratio <= -0.35) return 'bg-info/[0.06] border-info/25';
                 return 'bg-base-100 border-base-200';
             },
 
-            cardLeaderText(ind) {
-                const tops = ind.top_stocks || [];
-                if (!tops.length) return `${ind.stock_count}종목`;
-                const rest = Math.max(0, (Number(ind.stock_count) || 0) - 1);
+            cardLeaderText(item) {
+                const tops = item.top_stocks || [];
+                if (!tops.length) return `${item.stock_count}종목`;
+                const rest = Math.max(0, (Number(item.stock_count) || 0) - 1);
                 return rest > 0 ? `${tops[0].name} 외 ${rest}` : tops[0].name;
             },
 
-            get zoomedSectorObj() {
-                if (!this.mobileZoomSector) return null;
-                return this.sectors.find((s) => s.sector_code === this.mobileZoomSector) || null;
+            /**
+             * Use nested 10-sector frames on desktop when unzoomed in industry_group or industry level.
+             */
+            get useNestedHeatmap() {
+                return (
+                    !this.isMobile &&
+                    !this.isZoomed &&
+                    (this.level === 'industry_group' || this.level === 'industry')
+                );
             },
 
             /**
-             * Desktop: nested 10 sector frames containing 28 industry tiles.
+             * Desktop nested layout: 10 sector frames containing either 28 industry groups or 77 industries.
              */
-            get desktopLayout() {
-                if (this.isMobile || this.containerW <= 0 || this.containerH <= 0) return [];
+            get desktopNestedLayout() {
+                if (!this.useNestedHeatmap || this.containerW <= 0 || this.containerH <= 0) return [];
                 const sizeKey = this.sizeMetric === 'amount' ? 'total_amount' : 'total_marcap';
+                const childLvl = this.level === 'industry' ? 'industry' : 'industry_group';
+                const childField = childLvl === 'industry' ? 'industries' : 'industry_groups';
+
                 const sectorInputs = this.sectors.map((s) => ({ ...s, _val: s[sizeKey] || 0 }));
                 const outerRects = layoutSquarified(sectorInputs, 0, 0, this.containerW, this.containerH);
 
@@ -406,17 +521,21 @@
                     const innerW = Math.max(0, outer.w - pad * 2);
                     const innerH = Math.max(0, outer.h - headerH - pad * 2);
 
-                    const childInputs = (sec.industries || []).map((ind) => ({
-                        ...ind,
-                        _val: ind[sizeKey] || 0,
+                    const childInputs = (sec[childField] || []).map((child) => ({
+                        ...child,
+                        _val: child[sizeKey] || 0,
                     }));
                     const innerRects = layoutSquarified(childInputs, pad, headerH + pad, innerW, innerH).map((r) => {
-                        const ind = r.item;
-                        const colorVal = this.colorMetric === 'avg_rs' ? ind.avg_rs : ind.weighted_changes_ratio;
+                        const child = r.item;
+                        const colorVal = this.colorMetric === 'avg_rs' ? child.avg_rs : child.weighted_changes_ratio;
                         const palette = getTilePalette(this.colorMetric, colorVal, this.dark);
                         const typo = computeTileTypography(r.w, r.h);
                         return {
-                            ...ind,
+                            ...child,
+                            _level: childLvl,
+                            _code: this.itemCode(child, childLvl),
+                            _name: this.itemName(child, childLvl),
+                            _willZoom: this.itemWillZoom(child, childLvl),
                             ...typo,
                             x: r.x,
                             y: r.y,
@@ -444,51 +563,35 @@
             },
 
             /**
-             * Mobile: 10 sector tiles -> tap to zoom into child industry tiles.
+             * Flat full-canvas treemap layout:
+             * - Desktop: when level === 'sector' OR zoomed into a sector/industry_group
+             * - Mobile: 3-step touch-friendly zoom (10 sectors -> sector's children -> group's industries)
              */
-            get mobileLayout() {
-                if (!this.isMobile || this.containerW <= 0 || this.containerH <= 0) return [];
+            get flatHeatmapLayout() {
+                if (this.useNestedHeatmap || this.containerW <= 0 || this.containerH <= 0) return [];
                 const sizeKey = this.sizeMetric === 'amount' ? 'total_amount' : 'total_marcap';
-                const zoomed = this.zoomedSectorObj;
 
-                if (!zoomed) {
-                    const inputs = this.sectors.map((s) => ({ ...s, _val: s[sizeKey] || 0 }));
-                    return layoutSquarified(inputs, 0, 0, this.containerW, this.containerH).map((r) => {
-                        const sec = r.item;
-                        const colorVal = this.colorMetric === 'avg_rs' ? sec.avg_rs : sec.weighted_changes_ratio;
-                        const palette = getTilePalette(this.colorMetric, colorVal, this.dark);
-                        const typo = computeTileTypography(r.w, r.h);
-                        return {
-                            kind: 'sector',
-                            code: sec.sector_code,
-                            name: sec.sector_name,
-                            raw: sec,
-                            ...typo,
-                            x: r.x,
-                            y: r.y,
-                            w: r.w,
-                            h: r.h,
-                            bg: palette.bg,
-                            fg: palette.fg,
-                            subFg: palette.subFg,
-                            weighted_changes_ratio: sec.weighted_changes_ratio,
-                            avg_rs: sec.avg_rs,
-                            stock_count: sec.stock_count,
-                        };
-                    });
+                let items = this.currentItems;
+                let tileLvl = this.effectiveLevel;
+
+                // On mobile unzoomed, always start from 10 sectors for comfortable touch targets
+                if (this.isMobile && !this.isZoomed && this.level !== 'sector') {
+                    items = this.sectors;
+                    tileLvl = 'sector';
                 }
 
-                const inputs = (zoomed.industries || []).map((ind) => ({ ...ind, _val: ind[sizeKey] || 0 }));
+                const inputs = items.map((item) => ({ ...item, _val: item[sizeKey] || 0 }));
                 return layoutSquarified(inputs, 0, 0, this.containerW, this.containerH).map((r) => {
-                    const ind = r.item;
-                    const colorVal = this.colorMetric === 'avg_rs' ? ind.avg_rs : ind.weighted_changes_ratio;
+                    const item = r.item;
+                    const colorVal = this.colorMetric === 'avg_rs' ? item.avg_rs : item.weighted_changes_ratio;
                     const palette = getTilePalette(this.colorMetric, colorVal, this.dark);
                     const typo = computeTileTypography(r.w, r.h);
                     return {
-                        kind: 'industry',
-                        code: ind.industry_group_code,
-                        name: ind.industry_group_name,
-                        raw: ind,
+                        ...item,
+                        _level: tileLvl,
+                        _code: this.itemCode(item, tileLvl),
+                        _name: this.itemName(item, tileLvl),
+                        _willZoom: this.itemWillZoom(item, tileLvl),
                         ...typo,
                         x: r.x,
                         y: r.y,
@@ -497,36 +600,124 @@
                         bg: palette.bg,
                         fg: palette.fg,
                         subFg: palette.subFg,
-                        weighted_changes_ratio: ind.weighted_changes_ratio,
-                        avg_rs: ind.avg_rs,
-                        stock_count: ind.stock_count,
                     };
                 });
             },
 
-            handleMobileTileClick(tile) {
-                if (tile.kind === 'sector') {
-                    this.mobileZoomSector = tile.code;
-                    this.selectedSectorChip = tile.code;
-                } else {
-                    this.selectIndustry(tile.raw);
+            resetZoom() {
+                this.zoomSectorCode = '';
+                this.zoomIndustryGroupCode = '';
+                this.selectedSectorChip = '';
+                this.hovered = null;
+            },
+
+            zoomToSector(sectorCode) {
+                if (!sectorCode) return;
+                this.zoomSectorCode = sectorCode;
+                this.zoomIndustryGroupCode = '';
+                this.selectedSectorChip = sectorCode;
+                this.hovered = null;
+            },
+
+            zoomToIndustryGroup(group) {
+                if (!group || !group.industry_group_code) return;
+                this.zoomSectorCode = group.sector_code || '';
+                this.zoomIndustryGroupCode = group.industry_group_code;
+                this.selectedSectorChip = group.sector_code || '';
+                this.hovered = null;
+            },
+
+            zoomOutOneStep() {
+                if (this.zoomIndustryGroupCode) {
+                    this.zoomIndustryGroupCode = '';
+                    if (this.level !== 'sector' && !this.isMobile) {
+                        this.zoomSectorCode = '';
+                        this.selectedSectorChip = '';
+                    }
+                    this.hovered = null;
+                    return;
+                }
+                if (this.zoomSectorCode) {
+                    this.resetZoom();
                 }
             },
 
-            resetMobileZoom() {
-                this.mobileZoomSector = '';
-                this.selectedSectorChip = '';
+            handleItemClick(item, lvl) {
+                if (!item) return;
+                const targetLvl = lvl || item._level || this.effectiveLevel;
+                this.hovered = null;
+
+                if (targetLvl === 'sector') {
+                    this.zoomToSector(item.sector_code);
+                    return;
+                }
+
+                if (targetLvl === 'industry_group') {
+                    const children = this.industries.filter(
+                        (i) => i.industry_group_code === item.industry_group_code
+                    );
+                    if (children.length > 1) {
+                        this.zoomToIndustryGroup(item);
+                        return;
+                    }
+                    this.loadStocks({
+                        industry_group_code: item.industry_group_code,
+                        code: item.industry_group_code,
+                        name: item.industry_group_name,
+                        sector_name: item.sector_name,
+                    });
+                    return;
+                }
+
+                this.loadStocks({
+                    industry_code: item.industry_code,
+                    industry_group_code: item.industry_group_code,
+                    code: item.industry_code,
+                    name: item.industry_name,
+                    sector_name: item.sector_name,
+                });
             },
 
             selectIndustry(ind) {
-                if (!ind || !ind.industry_group_code) return;
-                this.activeIndustryCode = ind.industry_group_code;
-                this.activeIndustryName = ind.industry_group_name;
-                this.activeSectorName = ind.sector_name;
+                if (!ind) return;
+                this.handleItemClick(ind, 'industry_group');
+            },
+
+            loadZoomedStocks() {
+                if (this.zoomedIndustryGroupObj) {
+                    const g = this.zoomedIndustryGroupObj;
+                    this.loadStocks({
+                        industry_group_code: g.industry_group_code,
+                        code: g.industry_group_code,
+                        name: g.industry_group_name,
+                        sector_name: g.sector_name,
+                    });
+                } else if (this.zoomedSectorObj) {
+                    const s = this.zoomedSectorObj;
+                    this.loadStocks({
+                        sector_code: s.sector_code,
+                        code: s.sector_code,
+                        name: s.sector_name,
+                        sector_name: s.sector_name,
+                    });
+                }
+            },
+
+            loadStocks({ sector_code = '', industry_group_code = '', industry_code = '', code = '', name = '', sector_name = '' }) {
+                if (!sector_code && !industry_group_code && !industry_code) return;
+                this.activeStockCode = code || industry_code || industry_group_code || sector_code;
+                this.activeStockName = name;
+                this.activeSectorName = sector_name;
                 this.hovered = null;
 
                 const params = new URLSearchParams();
-                params.set('industry_group_code', ind.industry_group_code);
+                if (industry_code) {
+                    params.set('industry_code', industry_code);
+                } else if (industry_group_code) {
+                    params.set('industry_group_code', industry_group_code);
+                } else if (sector_code) {
+                    params.set('sector_code', sector_code);
+                }
                 params.set('market', this.market);
                 if (this.date) params.set('date', this.date);
 
@@ -544,8 +735,8 @@
             },
 
             closeDrilldown() {
-                this.activeIndustryCode = '';
-                this.activeIndustryName = '';
+                this.activeStockCode = '';
+                this.activeStockName = '';
                 this.activeSectorName = '';
                 const target = document.getElementById('sector-drilldown-container');
                 if (target) target.innerHTML = '';
@@ -562,8 +753,8 @@
                 const rect = this.$refs.treemapCanvas.getBoundingClientRect();
                 const rawX = evt.clientX - rect.left + 14;
                 const rawY = evt.clientY - rect.top + 14;
-                const maxW = Math.max(0, rect.width - 235);
-                const maxH = Math.max(0, rect.height - 135);
+                const maxW = Math.max(0, rect.width - 245);
+                const maxH = Math.max(0, rect.height - 155);
                 this.tooltipX = Math.max(8, Math.min(rawX, maxW));
                 this.tooltipY = Math.max(8, Math.min(rawY, maxH));
             },
@@ -577,20 +768,21 @@
                     this.sortOrder = this.sortOrder === 'desc' ? 'asc' : 'desc';
                 } else {
                     this.sortCol = col;
-                    this.sortOrder = col === 'industry_group_name' ? 'asc' : 'desc';
+                    this.sortOrder = col === '_name' ? 'asc' : 'desc';
                 }
             },
 
-            get sortedIndustries() {
-                let list = this.industries;
-                if (this.selectedSectorChip) {
+            get sortedTableItems() {
+                let list = this.currentItems;
+                if (!this.isZoomed && this.effectiveLevel !== 'sector' && this.selectedSectorChip) {
                     list = list.filter((i) => i.sector_code === this.selectedSectorChip);
                 }
                 const col = this.sortCol;
                 const mult = this.sortOrder === 'asc' ? 1 : -1;
+                const lvl = this.effectiveLevel;
                 return [...list].sort((a, b) => {
-                    const av = a[col];
-                    const bv = b[col];
+                    const av = col === '_name' ? this.itemName(a, lvl) : a[col];
+                    const bv = col === '_name' ? this.itemName(b, lvl) : b[col];
                     if (typeof av === 'string' && typeof bv === 'string') {
                         return av.localeCompare(bv, 'ko') * mult;
                     }

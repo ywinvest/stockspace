@@ -47,6 +47,8 @@ def test_sector_overview_partial_populated_and_empty(client, monkeypatch):
                     "sector_name": "IT",
                     "industry_group_code": "G4530",
                     "industry_group_name": "반도체와반도체장비",
+                    "industry_code": "278",
+                    "industry_name": "반도체와반도체장비",
                     "stock_count": 173,
                     "total_marcap": 2_035_000_000_000_000,
                     "total_amount": 4_756_000_000_000,
@@ -58,7 +60,7 @@ def test_sector_overview_partial_populated_and_empty(client, monkeypatch):
                     "advancing_count": 110,
                     "unchanged_count": 8,
                     "declining_count": 55,
-                    "top_stocks": "삼성전자|005930|2.5,SK하이닉스|000660|3.1",
+                    "top_stocks": "삼성전자|005930|2.5|1000,SK하이닉스|000660|3.1|500",
                 }
             ]
         },
@@ -71,6 +73,10 @@ def test_sector_overview_partial_populated_and_empty(client, monkeypatch):
     assert "반도체와반도체장비" in res_latest.text
     assert 'aria-label="카드 보기"' in res_latest.text
     assert 'aria-label="히트맵 보기"' in res_latest.text
+    assert 'aria-label="분류 단계"' in res_latest.text
+    assert "setLevel('sector')" in res_latest.text
+    assert "setLevel('industry_group')" in res_latest.text
+    assert "setLevel('industry')" in res_latest.text
 
     res_dated = client.get("/partials/sectors/overview?date=2026-12-30&market=KOSPI")
     assert res_dated.status_code == 200

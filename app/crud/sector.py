@@ -19,8 +19,8 @@ def normalize_sector_market(market_name: str | None) -> str:
     return upper if upper in _VALID_SECTOR_MARKETS else "ALL"
 
 
-def parse_top_stocks(raw: str | None) -> list[dict]:
-    """Tinybird 파이프의 '종목명|코드|등락률,...' 문자열을 리스트로 파싱합니다."""
+def parse_top_stocks(raw: str | None, *, include_marcap: bool = False) -> list[dict]:
+    """Tinybird 파이프의 '종목명|코드|등락률[|시총],...' 문자열을 리스트로 파싱합니다."""
     if not raw:
         return []
     result: list[dict] = []
@@ -35,20 +35,109 @@ def parse_top_stocks(raw: str | None) -> list[dict]:
             ratio = float(ratio_str)
         except ValueError:
             ratio = 0.0
-        result.append({"name": name, "code": code, "changes_ratio": round(ratio, 2)})
+        entry: dict = {"name": name, "code": code, "changes_ratio": round(ratio, 2)}
+        if include_marcap:
+            try:
+                entry["_marcap"] = int(float(parts[3].strip())) if len(parts) >= 4 else 0
+            except ValueError:
+                entry["_marcap"] = 0
+        result.append(entry)
     return result
+
+
+def _merge_top_stocks(candidates: list[dict], limit: int = 2) -> list[dict]:
+    """하위 그룹의 대표 종목 후보를 시가총액 기준 중복 제거 후 상위 N개로 병합합니다."""
+    by_code: dict[str, dict] = {}
+    for item in candidates:
+        code = item.get("code", "")
+        if not code:
+            continue
+        prev = by_code.get(code)
+        if prev is None or item.get("_marcap", 0) > prev.get("_marcap", 0):
+            by_code[code] = item
+    ranked = sorted(by_code.values(), key=lambda x: x.get("_marcap", 0), reverse=True)[:limit]
+    return [
+        {"name": x["name"], "code": x["code"], "changes_ratio": x["changes_ratio"]}
+        for x in ranked
+    ]
+
+
+def _init_rollup_bucket(base: dict) -> dict:
+    return {
+        **base,
+        "stock_count": 0,
+        "total_marcap": 0,
+        "total_amount": 0,
+        "_weighted_return_sum": 0.0,
+        "_avg_return_sum": 0.0,
+        "_rs_weighted_sum": 0.0,
+        "_rs_stock_count": 0,
+        "rs_80_plus_count": 0,
+        "new_high_52w_count": 0,
+        "advancing_count": 0,
+        "unchanged_count": 0,
+        "declining_count": 0,
+        "_top_stock_candidates": [],
+        "_children": [],
+    }
+
+
+def _accumulate_bucket(bucket: dict, child: dict, top_candidates: list[dict]) -> None:
+    sc_cnt = child["stock_count"]
+    tm = child["total_marcap"]
+    bucket["stock_count"] += sc_cnt
+    bucket["total_marcap"] += tm
+    bucket["total_amount"] += child["total_amount"]
+    bucket["_weighted_return_sum"] += tm * child["weighted_changes_ratio"]
+    bucket["_avg_return_sum"] += sc_cnt * child["avg_changes_ratio"]
+    if child["avg_rs"] > 0 and sc_cnt > 0:
+        bucket["_rs_weighted_sum"] += child["avg_rs"] * sc_cnt
+        bucket["_rs_stock_count"] += sc_cnt
+    bucket["rs_80_plus_count"] += child["rs_80_plus_count"]
+    bucket["new_high_52w_count"] += child["new_high_52w_count"]
+    bucket["advancing_count"] += child["advancing_count"]
+    bucket["unchanged_count"] += child["unchanged_count"]
+    bucket["declining_count"] += child["declining_count"]
+    bucket["_top_stock_candidates"].extend(top_candidates)
+    bucket["_children"].append(child)
+
+
+def _finalize_bucket(bucket: dict) -> dict:
+    tm = bucket["total_marcap"]
+    sc_cnt = bucket["stock_count"]
+    return {
+        "stock_count": sc_cnt,
+        "total_marcap": tm,
+        "marcap_formatted": format_market_cap(tm),
+        "total_amount": bucket["total_amount"],
+        "amount_formatted": format_market_cap(bucket["total_amount"]),
+        "weighted_changes_ratio": round(bucket["_weighted_return_sum"] / tm, 2) if tm > 0 else 0.0,
+        "avg_changes_ratio": round(bucket["_avg_return_sum"] / sc_cnt, 2) if sc_cnt > 0 else 0.0,
+        "avg_rs": round(bucket["_rs_weighted_sum"] / bucket["_rs_stock_count"], 1)
+        if bucket["_rs_stock_count"] > 0
+        else 0.0,
+        "rs_80_plus_count": bucket["rs_80_plus_count"],
+        "new_high_52w_count": bucket["new_high_52w_count"],
+        "advancing_count": bucket["advancing_count"],
+        "unchanged_count": bucket["unchanged_count"],
+        "declining_count": bucket["declining_count"],
+        "advancing_pct": round((bucket["advancing_count"] / sc_cnt) * 100, 1) if sc_cnt > 0 else 0.0,
+        "declining_pct": round((bucket["declining_count"] / sc_cnt) * 100, 1) if sc_cnt > 0 else 0.0,
+        "top_stocks": _merge_top_stocks(bucket["_top_stock_candidates"], limit=2),
+    }
 
 
 def get_sector_overview_data(
     date_str: str | None = None,
     market_name: str | None = None,
 ) -> dict:
-    """기준일·시장별 WICS 10개 섹터 및 28개 산업군 집계 데이터를 조회하고 포맷팅합니다."""
+    """기준일·시장별 WICS 3단계(10개 섹터 → 28개 산업군 → 77개 업종) 집계 데이터를 조회하고 포맷팅합니다."""
     safe_market = normalize_sector_market(market_name)
     latest_date = get_latest_rs_date()
     target_date = date_str or latest_date
 
     industries: list[dict] = []
+    industry_groups: list[dict] = []
     sectors: list[dict] = []
     summary: dict = {}
 
@@ -62,7 +151,7 @@ def get_sector_overview_data(
             print(f"Tinybird sector_overview query failed: {e}")
             rows = []
 
-        sector_buckets: dict[str, dict] = {}
+        group_buckets: dict[tuple[str, str], dict] = {}
         for row in rows:
             stock_count = int(row.get("stock_count") or 0)
             total_marcap = int(row.get("total_marcap") or 0)
@@ -79,11 +168,26 @@ def get_sector_overview_data(
             adv_pct = round((adv / stock_count) * 100, 1) if stock_count > 0 else 0.0
             dec_pct = round((dec / stock_count) * 100, 1) if stock_count > 0 else 0.0
 
-            item = {
-                "sector_code": row.get("sector_code", ""),
-                "sector_name": row.get("sector_name", ""),
-                "industry_group_code": row.get("industry_group_code", ""),
-                "industry_group_name": row.get("industry_group_name", ""),
+            sec_code = row.get("sector_code", "")
+            sec_name = row.get("sector_name", "")
+            ig_code = row.get("industry_group_code", "")
+            ig_name = row.get("industry_group_name", "")
+            ind_code = row.get("industry_code") or ig_code
+            ind_name = row.get("industry_name") or ig_name
+
+            raw_top_candidates = parse_top_stocks(row.get("top_stocks"), include_marcap=True)
+            top_stocks = [
+                {"name": x["name"], "code": x["code"], "changes_ratio": x["changes_ratio"]}
+                for x in raw_top_candidates
+            ]
+
+            ind_item = {
+                "sector_code": sec_code,
+                "sector_name": sec_name,
+                "industry_group_code": ig_code,
+                "industry_group_name": ig_name,
+                "industry_code": ind_code,
+                "industry_name": ind_name,
                 "stock_count": stock_count,
                 "total_marcap": total_marcap,
                 "marcap_formatted": format_market_cap(total_marcap),
@@ -99,91 +203,95 @@ def get_sector_overview_data(
                 "declining_count": dec,
                 "advancing_pct": adv_pct,
                 "declining_pct": dec_pct,
-                "top_stocks": parse_top_stocks(row.get("top_stocks")),
+                "top_stocks": top_stocks,
             }
-            industries.append(item)
+            industries.append(ind_item)
 
-            sc = item["sector_code"]
+            g_key = (sec_code, ig_code)
+            if g_key not in group_buckets:
+                group_buckets[g_key] = _init_rollup_bucket(
+                    {
+                        "sector_code": sec_code,
+                        "sector_name": sec_name,
+                        "industry_group_code": ig_code,
+                        "industry_group_name": ig_name,
+                    }
+                )
+            _accumulate_bucket(group_buckets[g_key], ind_item, raw_top_candidates)
+
+        sector_buckets: dict[str, dict] = {}
+        for gb in group_buckets.values():
+            child_industries = sorted(gb["_children"], key=lambda x: x["total_marcap"], reverse=True)
+            ig_item = {
+                "sector_code": gb["sector_code"],
+                "sector_name": gb["sector_name"],
+                "industry_group_code": gb["industry_group_code"],
+                "industry_group_name": gb["industry_group_name"],
+                "child_count": len(child_industries),
+                **_finalize_bucket(gb),
+            }
+            industry_groups.append(ig_item)
+
+            sc = ig_item["sector_code"]
             if sc not in sector_buckets:
-                sector_buckets[sc] = {
-                    "sector_code": sc,
-                    "sector_name": item["sector_name"],
-                    "stock_count": 0,
-                    "total_marcap": 0,
-                    "total_amount": 0,
-                    "_weighted_return_sum": 0.0,
-                    "_rs_weighted_sum": 0.0,
-                    "_rs_stock_count": 0,
-                    "rs_80_plus_count": 0,
-                    "new_high_52w_count": 0,
-                    "advancing_count": 0,
-                    "unchanged_count": 0,
-                    "declining_count": 0,
-                    "industries": [],
-                }
-            b = sector_buckets[sc]
-            b["stock_count"] += stock_count
-            b["total_marcap"] += total_marcap
-            b["total_amount"] += total_amount
-            b["_weighted_return_sum"] += total_marcap * weighted_ratio
-            if avg_rs > 0 and stock_count > 0:
-                b["_rs_weighted_sum"] += avg_rs * stock_count
-                b["_rs_stock_count"] += stock_count
-            b["rs_80_plus_count"] += rs_80_plus
-            b["new_high_52w_count"] += new_high_52w
-            b["advancing_count"] += adv
-            b["unchanged_count"] += unch
-            b["declining_count"] += dec
-            b["industries"].append(item)
+                sector_buckets[sc] = _init_rollup_bucket(
+                    {"sector_code": sc, "sector_name": ig_item["sector_name"]}
+                )
+                sector_buckets[sc]["_all_industries"] = []
+            _accumulate_bucket(sector_buckets[sc], ig_item, gb["_top_stock_candidates"])
+            sector_buckets[sc]["_all_industries"].extend(child_industries)
 
-        for b in sector_buckets.values():
-            tm = b["total_marcap"]
-            sc_cnt = b["stock_count"]
+        industry_groups.sort(key=lambda x: x["total_marcap"], reverse=True)
+        industries.sort(key=lambda x: x["total_marcap"], reverse=True)
+
+        for sb in sector_buckets.values():
+            child_groups = sorted(sb["_children"], key=lambda x: x["total_marcap"], reverse=True)
+            child_inds = sorted(sb["_all_industries"], key=lambda x: x["total_marcap"], reverse=True)
             sectors.append(
                 {
-                    "sector_code": b["sector_code"],
-                    "sector_name": b["sector_name"],
-                    "stock_count": sc_cnt,
-                    "total_marcap": tm,
-                    "marcap_formatted": format_market_cap(tm),
-                    "total_amount": b["total_amount"],
-                    "amount_formatted": format_market_cap(b["total_amount"]),
-                    "weighted_changes_ratio": round(b["_weighted_return_sum"] / tm, 2) if tm > 0 else 0.0,
-                    "avg_rs": round(b["_rs_weighted_sum"] / b["_rs_stock_count"], 1) if b["_rs_stock_count"] > 0 else 0.0,
-                    "rs_80_plus_count": b["rs_80_plus_count"],
-                    "new_high_52w_count": b["new_high_52w_count"],
-                    "advancing_count": b["advancing_count"],
-                    "unchanged_count": b["unchanged_count"],
-                    "declining_count": b["declining_count"],
-                    "advancing_pct": round((b["advancing_count"] / sc_cnt) * 100, 1) if sc_cnt > 0 else 0.0,
-                    "industries": sorted(b["industries"], key=lambda x: x["total_marcap"], reverse=True),
+                    "sector_code": sb["sector_code"],
+                    "sector_name": sb["sector_name"],
+                    "child_count": len(child_groups),
+                    "industry_count": len(child_inds),
+                    **_finalize_bucket(sb),
+                    "industry_groups": child_groups,
+                    "industries": child_inds,
                 }
             )
         sectors.sort(key=lambda x: x["total_marcap"], reverse=True)
 
-        if industries:
-            industries_by_rs = sorted(industries, key=lambda x: (x["avg_rs"], x["weighted_changes_ratio"]), reverse=True)
-            industries_by_return = sorted(industries, key=lambda x: x["weighted_changes_ratio"], reverse=True)
-            industries_by_amount = sorted(industries, key=lambda x: x["total_amount"], reverse=True)
-            industries_by_highs = sorted(
-                industries,
+        if industry_groups:
+            groups_by_rs = sorted(
+                industry_groups,
+                key=lambda x: (x["avg_rs"], x["weighted_changes_ratio"]),
+                reverse=True,
+            )
+            groups_by_return = sorted(
+                industry_groups, key=lambda x: x["weighted_changes_ratio"], reverse=True
+            )
+            groups_by_amount = sorted(
+                industry_groups, key=lambda x: x["total_amount"], reverse=True
+            )
+            groups_by_highs = sorted(
+                industry_groups,
                 key=lambda x: (x["new_high_52w_count"], x["rs_80_plus_count"], x["avg_rs"]),
                 reverse=True,
             )
             summary = {
-                "total_stocks": sum(i["stock_count"] for i in industries),
-                "total_industries": len(industries),
+                "total_stocks": sum(i["stock_count"] for i in industry_groups),
                 "total_sectors": len(sectors),
-                "total_marcap_formatted": format_market_cap(sum(i["total_marcap"] for i in industries)),
-                "total_amount_formatted": format_market_cap(sum(i["total_amount"] for i in industries)),
-                "top_return_industry": industries_by_return[0],
-                "top_rs_industry": industries_by_rs[0],
-                "top_amount_industry": industries_by_amount[0],
-                "top_highs_industry": industries_by_highs[0],
+                "total_industry_groups": len(industry_groups),
+                "total_industries": len(industries),
+                "total_marcap_formatted": format_market_cap(sum(i["total_marcap"] for i in industry_groups)),
+                "total_amount_formatted": format_market_cap(sum(i["total_amount"] for i in industry_groups)),
+                "top_return_industry": groups_by_return[0],
+                "top_rs_industry": groups_by_rs[0],
+                "top_amount_industry": groups_by_amount[0],
+                "top_highs_industry": groups_by_highs[0],
             }
 
     fallback_date: str | None = latest_date
-    if not industries:
+    if not industry_groups:
         from app.crud.date_state import resolve_missing_date_state
 
         _, resolved_fallback = resolve_missing_date_state(target_date)
@@ -194,6 +302,7 @@ def get_sector_overview_data(
         "date": target_date or "",
         "market": safe_market,
         "sectors": sectors,
+        "industry_groups": industry_groups,
         "industries": industries,
     }
 
@@ -201,11 +310,12 @@ def get_sector_overview_data(
         "date": target_date or "",
         "fallback_date": fallback_date or "",
         "market": safe_market,
-        "industries": industries,
         "sectors": sectors,
+        "industry_groups": industry_groups,
+        "industries": industries,
         "summary": summary,
         "treemap_payload": treemap_payload,
-        "has_data": bool(industries),
+        "has_data": bool(industry_groups),
     }
 
 

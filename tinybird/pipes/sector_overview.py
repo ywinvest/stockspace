@@ -4,7 +4,7 @@ from tinybird.tokens import app_token
 sector_overview = define_endpoint(
     "sector_overview",
     {
-        "description": "Aggregate WICS industry group metrics (marcap, amount, weighted/avg return, RS, 52w highs, breadth, top stocks) for a given date and market.",
+        "description": "Aggregate WICS 3-level metrics (sector, industry_group, industry) for a given date and market.",
         "params": {
             "target_date": p.date().describe("The trading date (YYYY-MM-DD) to query sector overview for"),
             "market_name": p.string().optional("ALL").describe("Market filter: ALL, KOSPI, or KOSDAQ"),
@@ -20,6 +20,8 @@ sector_overview = define_endpoint(
                             sector_name,
                             industry_group_code,
                             industry_group_name,
+                            industry_code,
+                            industry_name,
                             wgt
                         FROM krx_daily_stock_sectors
                         WHERE date = {{Date(target_date)}}
@@ -71,6 +73,8 @@ sector_overview = define_endpoint(
                             sec.sector_name AS sector_name,
                             sec.industry_group_code AS industry_group_code,
                             sec.industry_group_name AS industry_group_name,
+                            if(sec.industry_code != '', sec.industry_code, sec.industry_group_code) AS industry_code,
+                            if(sec.industry_name != '', sec.industry_name, sec.industry_group_name) AS industry_name,
                             s.code AS code,
                             s.name AS name,
                             s.close AS close,
@@ -89,13 +93,15 @@ sector_overview = define_endpoint(
             ),
             node(
                 {
-                    "name": "industry_group_summary",
+                    "name": "industry_summary",
                     "sql": """
                         SELECT
                             sector_code,
                             any(sector_name) AS sector_name,
                             industry_group_code,
                             any(industry_group_name) AS industry_group_name,
+                            industry_code,
+                            any(industry_name) AS industry_name,
                             toInt32(count()) AS stock_count,
                             toInt64(sum(marcap)) AS total_marcap,
                             toInt64(sum(amount)) AS total_amount,
@@ -117,7 +123,7 @@ sector_overview = define_endpoint(
                             toInt32(countIf(changes_ratio < 0)) AS declining_count,
                             arrayStringConcat(
                                 arrayMap(
-                                    x -> concat(x.1, '|', x.2, '|', toString(round(x.4, 2))),
+                                    x -> concat(x.1, '|', x.2, '|', toString(round(x.4, 2)), '|', toString(x.3)),
                                     arraySlice(
                                         arraySort(x -> -x.3, groupArray((name, code, marcap, changes_ratio))),
                                         1,
@@ -127,7 +133,7 @@ sector_overview = define_endpoint(
                                 ','
                             ) AS top_stocks
                         FROM joined_sector_stocks
-                        GROUP BY sector_code, industry_group_code
+                        GROUP BY sector_code, industry_group_code, industry_code
                         ORDER BY total_marcap DESC
                     """,
                 }
@@ -138,6 +144,8 @@ sector_overview = define_endpoint(
             "sector_name": t.string(),
             "industry_group_code": t.string(),
             "industry_group_name": t.string(),
+            "industry_code": t.string(),
+            "industry_name": t.string(),
             "stock_count": t.int32(),
             "total_marcap": t.int64(),
             "total_amount": t.int64(),

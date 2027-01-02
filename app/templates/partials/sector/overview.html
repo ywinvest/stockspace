@@ -12,7 +12,7 @@
     <section class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-base-200 rounded-none md:rounded-xl shadow-none md:shadow-md overflow-hidden">
         <!-- Toolbar -->
         <div class="px-4 sm:px-5 py-3 border-b border-base-200 flex flex-wrap items-center justify-between gap-2.5">
-            <div class="flex items-center gap-2.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
                 <!-- Icon View Mode Toggle: 카드 (default) | 히트맵 -->
                 <div class="inline-flex items-center rounded-lg bg-base-200 p-0.5" role="tablist" aria-label="보기 방식">
                     <button type="button"
@@ -37,15 +37,27 @@
                     </button>
                 </div>
 
-                <template x-if="viewMode === 'heatmap' && isMobile && zoomedSectorObj">
-                    <div class="flex items-center gap-1 text-xs font-semibold">
-                        <button type="button"
-                                @click="resetMobileZoom()"
-                                class="text-primary hover:underline cursor-pointer">전체</button>
-                        <span class="text-base-content/40">/</span>
-                        <span class="text-base-content font-bold" x-text="zoomedSectorObj.sector_name"></span>
-                    </div>
-                </template>
+                <!-- 3-Level Classification Switcher: 섹터 | 산업군 (default) | 업종 -->
+                <div class="inline-flex items-center rounded-lg bg-base-200 p-0.5 text-xs font-semibold" role="group" aria-label="분류 단계">
+                    <button type="button"
+                            @click="setLevel('sector')"
+                            class="px-2.5 py-1 rounded-md transition-all cursor-pointer"
+                            :class="level === 'sector' && !isZoomed ? 'bg-base-100 text-base-content shadow-xs font-bold' : 'text-base-content/60 hover:text-base-content'">
+                        섹터
+                    </button>
+                    <button type="button"
+                            @click="setLevel('industry_group')"
+                            class="px-2.5 py-1 rounded-md transition-all cursor-pointer"
+                            :class="level === 'industry_group' && !isZoomed ? 'bg-base-100 text-base-content shadow-xs font-bold' : 'text-base-content/60 hover:text-base-content'">
+                        산업군
+                    </button>
+                    <button type="button"
+                            @click="setLevel('industry')"
+                            class="px-2.5 py-1 rounded-md transition-all cursor-pointer"
+                            :class="level === 'industry' && !isZoomed ? 'bg-base-100 text-base-content shadow-xs font-bold' : 'text-base-content/60 hover:text-base-content'">
+                        업종
+                    </button>
+                </div>
             </div>
 
             <!-- Dual-Axis Controls (Size/Sort & Color) -->
@@ -82,49 +94,114 @@
             </div>
         </div>
 
+        <!-- Shared Zoom-In Breadcrumb Bar (Card & Heatmap) -->
+        <div x-show="isZoomed"
+             x-cloak
+             class="px-4 sm:px-5 py-2 bg-primary/[0.06] border-b border-base-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-1.5 min-w-0 font-semibold">
+                <button type="button"
+                        @click="zoomOutOneStep()"
+                        class="btn btn-xs btn-ghost px-1.5 text-base-content/70 hover:text-base-content"
+                        aria-label="상위 분류로 이동">
+                    ←
+                </button>
+                <button type="button"
+                        @click="resetZoom()"
+                        class="text-primary hover:underline cursor-pointer shrink-0">
+                    전체
+                </button>
+                <template x-if="zoomedSectorObj">
+                    <span class="inline-flex items-center gap-1.5 min-w-0">
+                        <span class="text-base-content/40">/</span>
+                        <button type="button"
+                                @click="zoomToSector(zoomedSectorObj.sector_code)"
+                                class="truncate cursor-pointer"
+                                :class="zoomedIndustryGroupObj ? 'text-primary hover:underline' : 'text-base-content font-extrabold'"
+                                x-text="zoomedSectorObj.sector_name"></button>
+                    </span>
+                </template>
+                <template x-if="zoomedIndustryGroupObj">
+                    <span class="inline-flex items-center gap-1.5 min-w-0">
+                        <span class="text-base-content/40">/</span>
+                        <span class="text-base-content font-extrabold truncate" x-text="zoomedIndustryGroupObj.industry_group_name"></span>
+                    </span>
+                </template>
+                <span class="badge badge-xs badge-ghost font-mono text-[10px] shrink-0"
+                      x-text="`${currentItems.length}개 ${effectiveLevelLabel}`"></span>
+            </div>
+
+            <button type="button"
+                    @click="loadZoomedStocks()"
+                    class="btn btn-xs btn-primary btn-soft rounded-full font-semibold shrink-0">
+                전체 종목 보기
+            </button>
+        </div>
+
         <!-- Card Grid View (Default) -->
         <div x-show="viewMode === 'card'" class="p-3 sm:p-4 bg-base-200/35">
-            <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5">
-                <template x-for="ind in cardIndustries" :key="'card-' + ind.industry_group_code">
+            <!-- Sector Quick Filter Chips when browsing all 77 Level 3 industries -->
+            <div x-show="!isZoomed && level === 'industry'"
+                 x-cloak
+                 class="mb-2.5 flex items-center gap-1.5 overflow-x-auto scrollbar-hide whitespace-nowrap pb-0.5">
+                <button type="button"
+                        @click="selectedSectorChip = ''"
+                        class="btn btn-xs rounded-full shrink-0"
+                        :class="selectedSectorChip === '' ? 'btn-primary' : 'btn-ghost bg-base-100 text-base-content/70'">
+                    전체
+                </button>
+                <template x-for="sec in sectors" :key="'card-chip-' + sec.sector_code">
                     <button type="button"
-                            @click="selectIndustry(ind)"
-                            :title="`${ind.sector_name} > ${ind.industry_group_name}`"
+                            @click="selectedSectorChip = (selectedSectorChip === sec.sector_code ? '' : sec.sector_code)"
+                            class="btn btn-xs rounded-full shrink-0"
+                            :class="selectedSectorChip === sec.sector_code ? 'btn-primary' : 'btn-ghost bg-base-100 text-base-content/70'"
+                            x-text="sec.sector_name"></button>
+                </template>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5">
+                <template x-for="item in visibleCards" :key="'card-' + effectiveLevel + '-' + itemCode(item)">
+                    <button type="button"
+                            @click="handleItemClick(item)"
+                            :title="itemParentPath(item) ? `${itemParentPath(item)} > ${itemName(item)}` : itemName(item)"
                             class="relative overflow-hidden rounded-xl border text-left p-2.5 sm:p-3 transition-all hover:shadow-md active:scale-[0.98] cursor-pointer flex flex-col justify-between min-h-[104px] sm:min-h-[112px]"
                             :class="[
-                                cardBgTint(ind),
-                                activeIndustryCode === ind.industry_group_code ? 'ring-2 ring-primary shadow-md' : ''
+                                cardBgTint(item),
+                                activeStockCode === itemCode(item) ? 'ring-2 ring-primary shadow-md' : ''
                             ]">
                         <!-- Left Performance Accent Bar -->
                         <span aria-hidden="true"
                               class="absolute left-0 top-0 bottom-0 w-[3.5px]"
-                              :style="`background-color:${cardBarColor(ind)};`"></span>
+                              :style="`background-color:${cardBarColor(item)};`"></span>
 
                         <div class="pl-1 space-y-0.5 min-w-0">
                             <div class="flex items-center justify-between gap-1">
                                 <span class="text-xs sm:text-[13px] font-extrabold text-base-content truncate"
-                                      x-text="ind.industry_group_name"></span>
-                                <span class="text-[10px] text-base-content/40 shrink-0" aria-hidden="true">▸</span>
+                                      x-text="itemName(item)"></span>
+                                <span class="text-[10px] font-semibold text-base-content/45 shrink-0 inline-flex items-center gap-0.5" aria-hidden="true">
+                                    <span x-show="itemSubLabel(item)" x-text="itemSubLabel(item)"></span>
+                                    <span>▸</span>
+                                </span>
                             </div>
                             <div class="font-mono text-[11px] font-semibold text-base-content/65 truncate"
-                                 x-text="sizeMetric === 'marcap' ? ind.marcap_formatted : ind.amount_formatted"></div>
+                                 x-text="sizeMetric === 'marcap' ? item.marcap_formatted : item.amount_formatted"></div>
                             <div class="text-[10px] sm:text-[11px] text-base-content/50 truncate"
-                                 x-text="cardLeaderText(ind)"></div>
+                                 x-text="cardLeaderText(item)"></div>
                         </div>
 
                         <div class="pl-1 pt-2 flex items-baseline justify-between gap-1">
                             <span class="font-mono text-sm sm:text-base font-extrabold leading-none"
                                   :class="colorMetric === 'avg_rs'
                                       ? 'text-primary'
-                                      : (ind.weighted_changes_ratio > 0 ? 'text-error' : (ind.weighted_changes_ratio < 0 ? 'text-info' : 'text-base-content/60'))"
-                                  x-text="colorMetric === 'avg_rs' ? ('RS ' + ind.avg_rs.toFixed(1)) : fmtPct(ind.weighted_changes_ratio)"></span>
+                                      : (item.weighted_changes_ratio > 0 ? 'text-error' : (item.weighted_changes_ratio < 0 ? 'text-info' : 'text-base-content/60'))"
+                                  x-text="colorMetric === 'avg_rs' ? ('RS ' + item.avg_rs.toFixed(1)) : fmtPct(item.weighted_changes_ratio)"></span>
                             <span class="font-mono text-[10px] font-semibold text-base-content/50 shrink-0 hidden sm:inline"
-                                  x-text="colorMetric === 'avg_rs' ? fmtPct(ind.weighted_changes_ratio) : ('RS ' + ind.avg_rs.toFixed(0))"></span>
+                                  x-text="colorMetric === 'avg_rs' ? fmtPct(item.weighted_changes_ratio) : ('RS ' + item.avg_rs.toFixed(0))"></span>
                         </div>
                     </button>
                 </template>
             </div>
             <div class="mt-2.5 flex items-center justify-between text-[11px] text-base-content/55 px-1">
-                <span>카드 클릭 시 소속 종목 드릴다운</span>
+                <span x-text="effectiveLevel === 'industry' ? '업종 카드 클릭 시 소속 종목 조회' : '카드 클릭 시 하위 분류 줌인 · 단일 업종은 종목 바로 표시'"></span>
                 <span class="font-mono">총 {{ summary.total_stocks }}종목</span>
             </div>
         </div>
@@ -135,40 +212,43 @@
                  class="relative w-full h-[340px] sm:h-[460px] lg:h-[520px] select-none overflow-hidden rounded-lg"
                  @mouseleave="hideTooltip()">
 
-                <!-- Desktop Nested Treemap (10 Sectors -> 28 Industries) -->
-                <template x-if="!isMobile">
+                <!-- Desktop Nested Treemap (10 Sectors -> 28 Industry Groups OR 77 Industries) -->
+                <template x-if="useNestedHeatmap">
                     <div class="absolute inset-0">
-                        <template x-for="sec in desktopLayout" :key="sec.sector_code">
+                        <template x-for="sec in desktopNestedLayout" :key="'nest-' + level + '-' + sec.sector_code">
                             <div class="absolute box-border p-[2px]"
                                  :style="`left:${sec.x}px; top:${sec.y}px; width:${sec.w}px; height:${sec.h}px;`">
                                 <div class="relative w-full h-full rounded-md bg-base-300/70 border border-base-300 overflow-hidden">
                                     <template x-if="sec.showHeader">
-                                        <div class="h-[22px] px-1.5 flex items-center justify-between gap-1 font-extrabold text-base-content/85 bg-base-200/90 border-b border-base-300/80 overflow-hidden"
-                                             :style="`font-size:${sec.w < 110 ? 10 : 11}px;`">
+                                        <button type="button"
+                                                @click="zoomToSector(sec.sector_code)"
+                                                :title="`${sec.sector_name} 확대 보기`"
+                                                class="w-full h-[22px] px-1.5 flex items-center justify-between gap-1 font-extrabold text-base-content/85 bg-base-200/90 hover:bg-base-300/80 border-b border-base-300/80 overflow-hidden cursor-pointer transition-colors"
+                                                :style="`font-size:${sec.w < 110 ? 10 : 11}px;`">
                                             <span class="truncate min-w-0" x-text="sec.sector_name"></span>
                                             <span class="font-mono shrink-0"
                                                   :style="`font-size:${sec.w < 110 ? 9 : 10}px;`"
                                                   :class="sec.weighted_changes_ratio > 0 ? 'text-error' : (sec.weighted_changes_ratio < 0 ? 'text-info' : 'text-base-content/60')"
                                                   x-text="fmtPct(sec.weighted_changes_ratio)"></span>
-                                        </div>
+                                        </button>
                                     </template>
 
-                                    <template x-for="tile in sec.children" :key="tile.industry_group_code">
+                                    <template x-for="tile in sec.children" :key="tile._level + '-' + tile._code">
                                         <button type="button"
-                                                @click="selectIndustry(tile)"
+                                                @click="handleItemClick(tile, tile._level)"
                                                 @mouseenter="showTooltip(tile, $event)"
                                                 @mousemove="moveTooltip($event)"
-                                                :aria-label="`${tile.industry_group_name} ${fmtPct(tile.weighted_changes_ratio)} 평균 RS ${tile.avg_rs}`"
+                                                :aria-label="`${tile._name} ${fmtPct(tile.weighted_changes_ratio)} 평균 RS ${tile.avg_rs}`"
                                                 class="absolute box-border p-[1.5px] text-left focus:outline-none group cursor-pointer"
                                                 :style="`left:${tile.x}px; top:${tile.y}px; width:${tile.w}px; height:${tile.h}px;`">
                                             <div class="w-full h-full rounded-[4px] px-1 py-0.5 flex flex-col justify-center items-center text-center transition-all duration-150 group-hover:brightness-110 group-focus-visible:ring-2 group-focus-visible:ring-primary overflow-hidden"
-                                                 :class="activeIndustryCode === tile.industry_group_code ? 'ring-2 ring-base-content shadow-md' : ''"
+                                                 :class="activeStockCode === tile._code ? 'ring-2 ring-base-content shadow-md' : ''"
                                                  :style="`background-color:${tile.bg}; color:${tile.fg};`">
                                                 <template x-if="tile.showLabel">
                                                     <span class="font-bold leading-tight max-w-full overflow-hidden text-ellipsis"
                                                           :class="tile.singleLine ? 'whitespace-nowrap block w-full' : 'line-clamp-2 break-keep w-full'"
                                                           :style="`font-size:${tile.titlePx}px;`"
-                                                          x-text="tile.industry_group_name"></span>
+                                                          x-text="tile._name"></span>
                                                 </template>
                                                 <template x-if="tile.showMetric">
                                                     <span class="font-mono font-extrabold mt-0.5 leading-none max-w-full truncate"
@@ -189,27 +269,35 @@
                     </div>
                 </template>
 
-                <!-- Mobile 2-Step Treemap (10 Sectors -> Zoom into Child Industries) -->
-                <template x-if="isMobile">
+                <!-- Flat Full-Canvas Treemap (Sector Level, Zoomed-In View, or Mobile 3-Step Zoom) -->
+                <template x-if="!useNestedHeatmap">
                     <div class="absolute inset-0">
-                        <template x-for="tile in mobileLayout" :key="tile.kind + '-' + tile.code">
+                        <template x-for="tile in flatHeatmapLayout" :key="'flat-' + tile._level + '-' + tile._code">
                             <button type="button"
-                                    @click="handleMobileTileClick(tile)"
-                                    :aria-label="`${tile.name} ${fmtPct(tile.weighted_changes_ratio)}`"
-                                    class="absolute box-border p-[2px] text-left cursor-pointer"
+                                    @click="handleItemClick(tile, tile._level)"
+                                    @mouseenter="showTooltip(tile, $event)"
+                                    @mousemove="moveTooltip($event)"
+                                    :aria-label="`${tile._name} ${fmtPct(tile.weighted_changes_ratio)}`"
+                                    class="absolute box-border p-[2px] text-left cursor-pointer group"
                                     :style="`left:${tile.x}px; top:${tile.y}px; width:${tile.w}px; height:${tile.h}px;`">
-                                <div class="w-full h-full rounded-md px-1 py-0.5 flex flex-col justify-center items-center text-center transition-transform active:scale-[0.98] overflow-hidden"
+                                <div class="w-full h-full rounded-md px-1.5 py-1 flex flex-col justify-center items-center text-center transition-all duration-150 group-hover:brightness-110 active:scale-[0.98] overflow-hidden"
+                                     :class="activeStockCode === tile._code ? 'ring-2 ring-base-content shadow-md' : ''"
                                      :style="`background-color:${tile.bg}; color:${tile.fg};`">
                                     <template x-if="tile.showLabel">
                                         <span class="font-extrabold leading-tight max-w-full overflow-hidden text-ellipsis"
                                               :class="tile.singleLine ? 'whitespace-nowrap block w-full' : 'line-clamp-2 break-keep w-full'"
                                               :style="`font-size:${tile.titlePx}px;`"
-                                              x-text="tile.name"></span>
+                                              x-text="tile._name"></span>
                                     </template>
                                     <template x-if="tile.showMetric">
                                         <span class="font-mono font-bold mt-0.5 leading-none max-w-full truncate"
                                               :style="`color:${tile.subFg}; font-size:${tile.metricPx}px;`"
                                               x-text="colorMetric === 'avg_rs' ? ('RS ' + tile.avg_rs.toFixed(1)) : fmtPct(tile.weighted_changes_ratio)"></span>
+                                    </template>
+                                    <template x-if="tile.showSecondary">
+                                        <span class="font-mono mt-0.5 opacity-80 leading-none max-w-full truncate"
+                                              :style="`color:${tile.subFg}; font-size:${tile.subPx}px;`"
+                                              x-text="colorMetric === 'avg_rs' ? fmtPct(tile.weighted_changes_ratio) : ('RS ' + tile.avg_rs.toFixed(0))"></span>
                                     </template>
                                 </div>
                             </button>
@@ -220,13 +308,15 @@
                 <!-- Desktop Floating Hover Tooltip -->
                 <div x-show="hovered && !isMobile"
                      x-cloak
-                     class="pointer-events-none absolute z-40 w-[224px] rounded-xl bg-base-100/95 backdrop-blur-md border border-base-300 shadow-xl p-3 text-xs"
+                     class="pointer-events-none absolute z-40 w-[232px] rounded-xl bg-base-100/95 backdrop-blur-md border border-base-300 shadow-xl p-3 text-xs"
                      :style="`left:${tooltipX}px; top:${tooltipY}px;`">
                     <template x-if="hovered">
                         <div class="space-y-1.5">
                             <div>
-                                <div class="text-[10px] font-semibold text-base-content/55" x-text="hovered.sector_name"></div>
-                                <div class="text-sm font-extrabold text-base-content leading-snug" x-text="hovered.industry_group_name"></div>
+                                <div class="text-[10px] font-semibold text-base-content/55 truncate"
+                                     x-show="itemParentPath(hovered, hovered._level)"
+                                     x-text="itemParentPath(hovered, hovered._level)"></div>
+                                <div class="text-sm font-extrabold text-base-content leading-snug" x-text="hovered._name"></div>
                             </div>
                             <div class="grid grid-cols-2 gap-x-2 gap-y-1 pt-1 border-t border-base-200 font-mono">
                                 <span class="text-base-content/60 font-sans">시총가중</span>
@@ -246,6 +336,8 @@
                                     <span class="text-info" x-text="hovered.declining_count"></span>
                                 </span>
                             </div>
+                            <div class="pt-1 border-t border-base-200 text-[10px] font-semibold text-primary/80"
+                                 x-text="hovered._willZoom ? '클릭하여 하위 분류 줌인 →' : '클릭하여 소속 종목 보기 →'"></div>
                         </div>
                     </template>
                 </div>
@@ -343,21 +435,23 @@
         </button>
     </div>
 
-    <!-- 4. Detailed Industry Group Ranking Table -->
+    <!-- 4. Detailed Ranking Table (Synced with Current Level & Zoom) -->
     <section class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-base-200 rounded-none md:rounded-xl shadow-none md:shadow-md overflow-hidden">
         <!-- Header & 10-Sector Filter Chips -->
         <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-base-200 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
                 <h2 class="text-sm sm:text-base font-extrabold text-base-content tracking-tight">
-                    산업군별 상세 현황
-                    <span class="text-xs font-mono font-semibold text-base-content/50 ml-1" x-text="`(${sortedIndustries.length})`"></span>
+                    <span x-text="`${effectiveLevelLabel}별 상세 현황`">산업군별 상세 현황</span>
+                    <span class="text-xs font-mono font-semibold text-base-content/50 ml-1" x-text="`(${sortedTableItems.length})`"></span>
                 </h2>
-                <span class="text-xs text-base-content/50 hidden sm:inline">행을 클릭하면 소속 종목을 확인할 수 있습니다</span>
+                <span class="text-xs text-base-content/50 hidden sm:inline"
+                      x-text="effectiveLevel === 'industry' ? '행을 클릭하면 소속 종목을 확인할 수 있습니다' : '행을 클릭하면 하위 분류로 줌인하거나 소속 종목을 확인합니다'"></span>
             </div>
 
-            <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-hide whitespace-nowrap pb-0.5">
+            <div x-show="!isZoomed && effectiveLevel !== 'sector'"
+                 class="flex items-center gap-1.5 overflow-x-auto scrollbar-hide whitespace-nowrap pb-0.5">
                 <button type="button"
-                        @click="selectedSectorChip = ''; mobileZoomSector = ''"
+                        @click="selectedSectorChip = ''"
                         class="btn btn-xs rounded-full shrink-0"
                         :class="selectedSectorChip === '' ? 'btn-primary' : 'btn-ghost bg-base-200/80 text-base-content/70'">
                     전체
@@ -378,8 +472,8 @@
                 <thead class="text-xs text-base-content/60 border-b border-base-200 bg-base-100">
                     <tr>
                         <th class="w-10 text-center">#</th>
-                        <th class="cursor-pointer hover:text-base-content" @click="toggleSort('industry_group_name')">
-                            산업군 <span class="text-[10px]" x-show="sortCol === 'industry_group_name'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
+                        <th class="cursor-pointer hover:text-base-content" @click="toggleSort('_name')">
+                            <span x-text="effectiveLevelLabel">산업군</span> <span class="text-[10px]" x-show="sortCol === '_name'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
                         </th>
                         <th class="text-right cursor-pointer hover:text-base-content" @click="toggleSort('stock_count')">
                             종목수 <span class="text-[10px]" x-show="sortCol === 'stock_count'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
@@ -404,15 +498,20 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-base-200">
-                    <template x-for="(ind, idx) in sortedIndustries" :key="ind.industry_group_code">
-                        <tr @click="selectIndustry(ind)"
+                    <template x-for="(ind, idx) in sortedTableItems" :key="'tbl-' + effectiveLevel + '-' + itemCode(ind)">
+                        <tr @click="handleItemClick(ind)"
                             class="hover:bg-base-200/60 transition-colors cursor-pointer"
-                            :class="activeIndustryCode === ind.industry_group_code ? 'bg-primary/10' : ''">
+                            :class="activeStockCode === itemCode(ind) ? 'bg-primary/10' : ''">
                             <td class="text-center font-mono text-xs text-base-content/50" x-text="idx + 1"></td>
                             <td>
                                 <div class="flex items-center gap-2">
-                                    <span class="font-bold text-base-content" x-text="ind.industry_group_name"></span>
-                                    <span class="badge badge-xs badge-ghost text-[10px] text-base-content/60" x-text="ind.sector_name"></span>
+                                    <span class="font-bold text-base-content" x-text="itemName(ind)"></span>
+                                    <span x-show="effectiveLevel !== 'sector'"
+                                          class="badge badge-xs badge-ghost text-[10px] text-base-content/60"
+                                          x-text="effectiveLevel === 'industry' ? ind.industry_group_name : ind.sector_name"></span>
+                                    <span x-show="itemSubLabel(ind)"
+                                          class="text-[10px] font-semibold text-primary/70"
+                                          x-text="`${itemSubLabel(ind)} ▸`"></span>
                                 </div>
                             </td>
                             <td class="text-right font-mono text-xs text-base-content/75" x-text="ind.stock_count"></td>
@@ -459,7 +558,7 @@
         <!-- Mobile Compact 3-Column List -->
         <div class="md:hidden divide-y divide-base-200">
             <div class="px-4 py-2 bg-base-200/40 flex items-center justify-between text-[11px] font-semibold text-base-content/60">
-                <span>산업군</span>
+                <span x-text="effectiveLevelLabel">산업군</span>
                 <div class="flex items-center gap-3">
                     <button type="button" @click="toggleSort('avg_rs')" class="cursor-pointer" :class="sortCol === 'avg_rs' ? 'text-primary font-bold' : ''">
                         평균RS <span x-show="sortCol === 'avg_rs'" x-text="sortOrder === 'asc' ? '▲' : '▼'"></span>
@@ -469,20 +568,23 @@
                     </button>
                 </div>
             </div>
-            <template x-for="(ind, idx) in sortedIndustries" :key="'m-' + ind.industry_group_code">
+            <template x-for="(ind, idx) in sortedTableItems" :key="'m-' + effectiveLevel + '-' + itemCode(ind)">
                 <button type="button"
-                        @click="selectIndustry(ind)"
+                        @click="handleItemClick(ind)"
                         class="w-full px-4 py-3 text-left flex items-center justify-between gap-3 active:bg-base-200/70 transition-colors"
-                        :class="activeIndustryCode === ind.industry_group_code ? 'bg-primary/10' : ''">
+                        :class="activeStockCode === itemCode(ind) ? 'bg-primary/10' : ''">
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5">
                             <span class="font-mono text-xs text-base-content/45 w-5 shrink-0" x-text="idx + 1"></span>
-                            <span class="font-bold text-sm text-base-content truncate" x-text="ind.industry_group_name"></span>
+                            <span class="font-bold text-sm text-base-content truncate" x-text="itemName(ind)"></span>
                         </div>
                         <div class="pl-6 mt-0.5 flex items-center gap-1.5 text-[11px] text-base-content/55">
-                            <span x-text="ind.sector_name"></span>
-                            <span>·</span>
+                            <span x-show="effectiveLevel !== 'sector'" x-text="effectiveLevel === 'industry' ? ind.industry_group_name : ind.sector_name"></span>
+                            <span x-show="effectiveLevel !== 'sector'">·</span>
                             <span x-text="`${ind.stock_count}종목`"></span>
+                            <template x-if="itemSubLabel(ind)">
+                                <span class="text-primary/80 font-semibold" x-text="`· ${itemSubLabel(ind)}`"></span>
+                            </template>
                             <template x-if="ind.new_high_52w_count > 0">
                                 <span class="badge badge-xs badge-warning badge-soft font-mono font-bold" x-text="`52W ${ind.new_high_52w_count}`"></span>
                             </template>

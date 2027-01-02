@@ -48,6 +48,8 @@ def test_get_sector_overview_data_aggregates_sectors_and_kpis(monkeypatch):
                     "sector_name": "IT",
                     "industry_group_code": "G4530",
                     "industry_group_name": "반도체와반도체장비",
+                    "industry_code": "278",
+                    "industry_name": "반도체와반도체장비",
                     "stock_count": 100,
                     "total_marcap": 2_000_000_000_000_000,
                     "total_amount": 5_000_000_000_000,
@@ -59,25 +61,47 @@ def test_get_sector_overview_data_aggregates_sectors_and_kpis(monkeypatch):
                     "advancing_count": 55,
                     "unchanged_count": 5,
                     "declining_count": 40,
-                    "top_stocks": "삼성전자|005930|-2.6,SK하이닉스|000660|-2.94",
+                    "top_stocks": "삼성전자|005930|-2.6|1000,SK하이닉스|000660|-2.94|500",
                 },
                 {
-                    "sector_code": "G35",
-                    "sector_name": "건강관리",
-                    "industry_group_code": "G3520",
-                    "industry_group_name": "제약과생물공학",
-                    "stock_count": 200,
-                    "total_marcap": 300_000_000_000_000,
-                    "total_amount": 1_500_000_000_000,
-                    "weighted_changes_ratio": 4.98,
-                    "avg_changes_ratio": 3.4,
-                    "avg_rs": 68.5,
-                    "rs_80_plus_count": 48,
-                    "new_high_52w_count": 5,
-                    "advancing_count": 180,
-                    "unchanged_count": 4,
-                    "declining_count": 16,
-                    "top_stocks": "삼성바이오로직스|207940|8.59",
+                    "sector_code": "G20",
+                    "sector_name": "산업재",
+                    "industry_group_code": "G2010",
+                    "industry_group_name": "자본재",
+                    "industry_code": "291",
+                    "industry_name": "조선",
+                    "stock_count": 20,
+                    "total_marcap": 150_000_000_000_000,
+                    "total_amount": 900_000_000_000,
+                    "weighted_changes_ratio": 6.0,
+                    "avg_changes_ratio": 4.0,
+                    "avg_rs": 75.0,
+                    "rs_80_plus_count": 10,
+                    "new_high_52w_count": 3,
+                    "advancing_count": 18,
+                    "unchanged_count": 0,
+                    "declining_count": 2,
+                    "top_stocks": "HD현대중공업|329180|7.5|300",
+                },
+                {
+                    "sector_code": "G20",
+                    "sector_name": "산업재",
+                    "industry_group_code": "G2010",
+                    "industry_group_name": "자본재",
+                    "industry_code": "284",
+                    "industry_name": "우주항공과국방",
+                    "stock_count": 15,
+                    "total_marcap": 150_000_000_000_000,
+                    "total_amount": 600_000_000_000,
+                    "weighted_changes_ratio": 4.0,
+                    "avg_changes_ratio": 2.0,
+                    "avg_rs": 65.0,
+                    "rs_80_plus_count": 6,
+                    "new_high_52w_count": 2,
+                    "advancing_count": 12,
+                    "unchanged_count": 1,
+                    "declining_count": 2,
+                    "top_stocks": "한화에어로스페이스|012450|5.2|400",
                 },
             ]
         },
@@ -86,11 +110,16 @@ def test_get_sector_overview_data_aggregates_sectors_and_kpis(monkeypatch):
     data = get_sector_overview_data(date_str="2026-12-30", market_name="ALL")
 
     assert data["has_data"] is True
-    assert len(data["industries"]) == 2
+    assert len(data["industries"]) == 3
+    assert len(data["industry_groups"]) == 2
     assert len(data["sectors"]) == 2
     assert data["sectors"][0]["sector_code"] == "G45"
-    assert data["summary"]["top_rs_industry"]["industry_group_code"] == "G3520"
-    assert data["summary"]["top_return_industry"]["industry_group_code"] == "G3520"
+    capital_goods = next(g for g in data["industry_groups"] if g["industry_group_code"] == "G2010")
+    assert capital_goods["child_count"] == 2
+    assert capital_goods["weighted_changes_ratio"] == 5.0
+    assert capital_goods["top_stocks"][0]["name"] == "한화에어로스페이스"
+    assert data["summary"]["top_rs_industry"]["industry_group_code"] == "G2010"
+    assert data["summary"]["top_return_industry"]["industry_group_code"] == "G2010"
     assert data["summary"]["top_amount_industry"]["industry_group_code"] == "G4530"
     assert data["industries"][0]["top_stocks"][0]["name"] == "삼성전자"
 
