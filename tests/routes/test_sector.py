@@ -26,8 +26,8 @@ def test_sector_page_shell_renders_htmx_trigger_and_date_selector(client, monkey
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == PAGE_CACHE_HEADERS["Cache-Control"]
-    assert "/partials/sectors/overview?market=ALL&amp;date=2026-12-30" in response.text
-    assert 'id="domain-date-input"' in response.text
+    assert "/partials/sectors/overview?date=2026-12-30" in response.text
+    assert 'id="domain-date-input"' not in response.text
     assert "sector_treemap.js" in response.text
 
 

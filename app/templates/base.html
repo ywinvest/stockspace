@@ -387,7 +387,7 @@
                          class="relative flex-1 min-w-0 flex overflow-x-auto scrollbar-hide -mb-px">
                         <div class="relative inline-flex items-stretch gap-6 whitespace-nowrap pr-1">
                             {% for tab in mobile_tabs %}
-                            <a href="{{ tab.href }}{{ '?date=' + date if (date and tab.domain in ['market', 'stock', 'sector']) else '' }}"
+                            <a href="{{ tab.href }}{{ '?date=' + date if (date and tab.domain in ['market', 'stock']) else '' }}"
                                data-pager-tab="{{ tab.key }}"
                                data-pager-index="{{ loop.index0 }}"
                                data-pager-href="{{ tab.href }}"
@@ -408,7 +408,7 @@
                     </nav>
 
                     <div id="mobile-date-wrapper"
-                         class="shrink-0 items-center py-1.5 w-[112px] {% if active_domain in ['strategy'] %}hidden{% else %}flex{% endif %}">
+                         class="shrink-0 items-center py-1.5 w-[112px] {% if active_domain in ['sector', 'strategy'] %}hidden{% else %}flex{% endif %}">
                         <input type="date"
                                id="mobile-date-input"
                                name="date"

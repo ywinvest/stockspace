@@ -183,6 +183,22 @@
         return `${sign}${n.toFixed(2)}%`;
     }
 
+    /**
+     * Compute responsive font sizes and visibility flags from tile pixel dimensions.
+     * Ensures small tiles shrink text smoothly and truncate with ellipsis instead of clipping.
+     */
+    function computeTileTypography(w, h) {
+        const shortSide = Math.min(w, h);
+        const titlePx = Math.max(9, Math.min(15, Math.round(Math.min(w / 7.5, h / 2.6, shortSide / 3.0))));
+        const metricPx = Math.max(8, Math.min(13, titlePx - 1));
+        const subPx = Math.max(8, Math.min(11, metricPx - 1));
+        const showLabel = w >= 34 && h >= 20;
+        const showMetric = w >= 42 && h >= 34;
+        const showSecondary = w >= 104 && h >= 64;
+        const singleLine = h < 48 || w < 64;
+        return { titlePx, metricPx, subPx, showLabel, showMetric, showSecondary, singleLine };
+    }
+
     function openStockDrawerFromItem(item) {
         if (!item || !item.code) return;
         window.dispatchEvent(
@@ -352,8 +368,10 @@
                         const ind = r.item;
                         const colorVal = this.colorMetric === 'avg_rs' ? ind.avg_rs : ind.weighted_changes_ratio;
                         const palette = getTilePalette(this.colorMetric, colorVal, this.dark);
+                        const typo = computeTileTypography(r.w, r.h);
                         return {
                             ...ind,
+                            ...typo,
                             x: r.x,
                             y: r.y,
                             w: r.w,
@@ -361,9 +379,6 @@
                             bg: palette.bg,
                             fg: palette.fg,
                             subFg: palette.subFg,
-                            showLabel: r.w >= 54 && r.h >= 30,
-                            showMetric: r.w >= 64 && r.h >= 46,
-                            showSecondary: r.w >= 110 && r.h >= 66,
                         };
                     });
 
@@ -396,11 +411,13 @@
                         const sec = r.item;
                         const colorVal = this.colorMetric === 'avg_rs' ? sec.avg_rs : sec.weighted_changes_ratio;
                         const palette = getTilePalette(this.colorMetric, colorVal, this.dark);
+                        const typo = computeTileTypography(r.w, r.h);
                         return {
                             kind: 'sector',
                             code: sec.sector_code,
                             name: sec.sector_name,
                             raw: sec,
+                            ...typo,
                             x: r.x,
                             y: r.y,
                             w: r.w,
@@ -411,8 +428,6 @@
                             weighted_changes_ratio: sec.weighted_changes_ratio,
                             avg_rs: sec.avg_rs,
                             stock_count: sec.stock_count,
-                            showLabel: r.w >= 54 && r.h >= 32,
-                            showMetric: r.w >= 62 && r.h >= 48,
                         };
                     });
                 }
@@ -422,11 +437,13 @@
                     const ind = r.item;
                     const colorVal = this.colorMetric === 'avg_rs' ? ind.avg_rs : ind.weighted_changes_ratio;
                     const palette = getTilePalette(this.colorMetric, colorVal, this.dark);
+                    const typo = computeTileTypography(r.w, r.h);
                     return {
                         kind: 'industry',
                         code: ind.industry_code,
                         name: ind.industry_name,
                         raw: ind,
+                        ...typo,
                         x: r.x,
                         y: r.y,
                         w: r.w,
@@ -437,8 +454,6 @@
                         weighted_changes_ratio: ind.weighted_changes_ratio,
                         avg_rs: ind.avg_rs,
                         stock_count: ind.stock_count,
-                        showLabel: r.w >= 54 && r.h >= 32,
-                        showMetric: r.w >= 62 && r.h >= 48,
                     };
                 });
             },
@@ -587,8 +602,10 @@
                     const st = r.item;
                     const colorVal = this.colorMetric === 'avg_rs' ? st.rs : st.changes_ratio;
                     const palette = getTilePalette(this.colorMetric, colorVal, this.dark);
+                    const typo = computeTileTypography(r.w, r.h);
                     return {
                         ...st,
+                        ...typo,
                         x: r.x,
                         y: r.y,
                         w: r.w,
@@ -596,8 +613,6 @@
                         bg: palette.bg,
                         fg: palette.fg,
                         subFg: palette.subFg,
-                        showName: r.w >= 48 && r.h >= 26,
-                        showMetric: r.w >= 58 && r.h >= 42,
                     };
                 });
             },

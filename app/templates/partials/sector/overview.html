@@ -7,71 +7,7 @@
 <div class="space-y-4 sm:space-y-5"
      x-data='sectorDashboard({{ treemap_payload | tojson }})'>
 
-    <!-- 1. Compact 3-Card Insight KPIs -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {% set top_rs = summary.top_rs_industry %}
-        <button type="button"
-                @click='selectIndustry({{ top_rs | tojson }})'
-                class="card bg-base-100 border border-base-200 hover:border-primary/40 rounded-xl p-3.5 sm:p-4 text-left transition-all shadow-xs hover:shadow-md cursor-pointer">
-            <div class="flex items-center justify-between gap-2 mb-1">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-base-content/55">주도 산업군 (평균 RS 1위)</span>
-                <span class="badge badge-xs badge-primary badge-soft font-mono font-bold">RS {{ "%.1f"|format(top_rs.avg_rs) }}</span>
-            </div>
-            <div class="flex items-baseline justify-between gap-2">
-                <span class="text-base font-extrabold text-base-content truncate">{{ top_rs.industry_name }}</span>
-                <span class="text-sm font-mono font-bold shrink-0 {% if top_rs.weighted_changes_ratio > 0 %}text-error{% elif top_rs.weighted_changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">
-                    {{ "%+.2f"|format(top_rs.weighted_changes_ratio) }}%
-                </span>
-            </div>
-            <div class="mt-1 text-xs text-base-content/55 flex items-center gap-2">
-                <span>{{ top_rs.sector_name }}</span>
-                <span>·</span>
-                <span>RS 80+ {{ top_rs.rs_80_plus_count }}종목</span>
-            </div>
-        </button>
-
-        {% set top_ret = summary.top_return_industry %}
-        <button type="button"
-                @click='selectIndustry({{ top_ret | tojson }})'
-                class="card bg-base-100 border border-base-200 hover:border-primary/40 rounded-xl p-3.5 sm:p-4 text-left transition-all shadow-xs hover:shadow-md cursor-pointer">
-            <div class="flex items-center justify-between gap-2 mb-1">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-base-content/55">당일 강세 1위 (시총가중)</span>
-                <span class="badge badge-xs badge-error badge-soft font-mono font-bold">{{ "%+.2f"|format(top_ret.weighted_changes_ratio) }}%</span>
-            </div>
-            <div class="flex items-baseline justify-between gap-2">
-                <span class="text-base font-extrabold text-base-content truncate">{{ top_ret.industry_name }}</span>
-                <span class="text-xs font-mono font-semibold text-base-content/70 shrink-0">RS {{ "%.1f"|format(top_ret.avg_rs) }}</span>
-            </div>
-            <div class="mt-1 text-xs text-base-content/55 flex items-center gap-2">
-                <span>{{ top_ret.sector_name }}</span>
-                <span>·</span>
-                <span>상승 {{ top_ret.advancing_count }}/{{ top_ret.stock_count }}</span>
-            </div>
-        </button>
-
-        {% set top_amt = summary.top_amount_industry %}
-        <button type="button"
-                @click='selectIndustry({{ top_amt | tojson }})'
-                class="card bg-base-100 border border-base-200 hover:border-primary/40 rounded-xl p-3.5 sm:p-4 text-left transition-all shadow-xs hover:shadow-md cursor-pointer">
-            <div class="flex items-center justify-between gap-2 mb-1">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-base-content/55">자금 집중 1위 (거래대금)</span>
-                <span class="badge badge-xs bg-base-200 text-base-content border border-base-300 font-mono font-bold">{{ top_amt.amount_formatted }}</span>
-            </div>
-            <div class="flex items-baseline justify-between gap-2">
-                <span class="text-base font-extrabold text-base-content truncate">{{ top_amt.industry_name }}</span>
-                <span class="text-sm font-mono font-bold shrink-0 {% if top_amt.weighted_changes_ratio > 0 %}text-error{% elif top_amt.weighted_changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">
-                    {{ "%+.2f"|format(top_amt.weighted_changes_ratio) }}%
-                </span>
-            </div>
-            <div class="mt-1 text-xs text-base-content/55 flex items-center gap-2">
-                <span>{{ top_amt.sector_name }}</span>
-                <span>·</span>
-                <span>시총 {{ top_amt.marcap_formatted }}</span>
-            </div>
-        </button>
-    </div>
-
-    <!-- 2. Interactive Toss-style Hierarchical Squarified Treemap -->
+    <!-- 1. Interactive Hierarchical Squarified Treemap (Hero at Top) -->
     <section class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-base-200 rounded-none md:rounded-xl shadow-none md:shadow-md overflow-hidden">
         <!-- Treemap Toolbar -->
         <div class="px-4 sm:px-5 py-3 border-b border-base-200 flex flex-wrap items-center justify-between gap-2.5">
@@ -139,9 +75,11 @@
                                  :style="`left:${sec.x}px; top:${sec.y}px; width:${sec.w}px; height:${sec.h}px;`">
                                 <div class="relative w-full h-full rounded-md bg-base-300/70 border border-base-300 overflow-hidden">
                                     <template x-if="sec.showHeader">
-                                        <div class="h-[22px] px-1.5 flex items-center justify-between gap-1 text-[11px] font-extrabold text-base-content/85 bg-base-200/90 border-b border-base-300/80 truncate">
-                                            <span class="truncate" x-text="sec.sector_name"></span>
-                                            <span class="font-mono text-[10px] shrink-0"
+                                        <div class="h-[22px] px-1.5 flex items-center justify-between gap-1 font-extrabold text-base-content/85 bg-base-200/90 border-b border-base-300/80 overflow-hidden"
+                                             :style="`font-size:${sec.w < 110 ? 10 : 11}px;`">
+                                            <span class="truncate min-w-0" x-text="sec.sector_name"></span>
+                                            <span class="font-mono shrink-0"
+                                                  :style="`font-size:${sec.w < 110 ? 9 : 10}px;`"
                                                   :class="sec.weighted_changes_ratio > 0 ? 'text-error' : (sec.weighted_changes_ratio < 0 ? 'text-info' : 'text-base-content/60')"
                                                   x-text="fmtPct(sec.weighted_changes_ratio)"></span>
                                         </div>
@@ -155,21 +93,23 @@
                                                 :aria-label="`${tile.industry_name} ${fmtPct(tile.weighted_changes_ratio)} 평균 RS ${tile.avg_rs}`"
                                                 class="absolute box-border p-[1.5px] text-left focus:outline-none group cursor-pointer"
                                                 :style="`left:${tile.x}px; top:${tile.y}px; width:${tile.w}px; height:${tile.h}px;`">
-                                            <div class="w-full h-full rounded-[4px] px-1.5 py-1 flex flex-col justify-center items-center text-center transition-all duration-150 group-hover:brightness-110 group-focus-visible:ring-2 group-focus-visible:ring-primary overflow-hidden"
+                                            <div class="w-full h-full rounded-[4px] px-1 py-0.5 flex flex-col justify-center items-center text-center transition-all duration-150 group-hover:brightness-110 group-focus-visible:ring-2 group-focus-visible:ring-primary overflow-hidden"
                                                  :class="activeIndustryCode === tile.industry_code ? 'ring-2 ring-base-content shadow-md' : ''"
                                                  :style="`background-color:${tile.bg}; color:${tile.fg};`">
                                                 <template x-if="tile.showLabel">
-                                                    <span class="text-[11px] sm:text-xs font-bold leading-tight line-clamp-2 break-keep"
+                                                    <span class="font-bold leading-tight max-w-full overflow-hidden text-ellipsis"
+                                                          :class="tile.singleLine ? 'whitespace-nowrap block w-full' : 'line-clamp-2 break-keep w-full'"
+                                                          :style="`font-size:${tile.titlePx}px;`"
                                                           x-text="tile.industry_name"></span>
                                                 </template>
                                                 <template x-if="tile.showMetric">
-                                                    <span class="font-mono text-[11px] sm:text-xs font-extrabold mt-0.5 leading-none"
-                                                          :style="`color:${tile.subFg};`"
+                                                    <span class="font-mono font-extrabold mt-0.5 leading-none max-w-full truncate"
+                                                          :style="`color:${tile.subFg}; font-size:${tile.metricPx}px;`"
                                                           x-text="colorMetric === 'avg_rs' ? ('RS ' + tile.avg_rs.toFixed(1)) : fmtPct(tile.weighted_changes_ratio)"></span>
                                                 </template>
                                                 <template x-if="tile.showSecondary">
-                                                    <span class="font-mono text-[10px] mt-0.5 opacity-80 leading-none"
-                                                          :style="`color:${tile.subFg};`"
+                                                    <span class="font-mono mt-0.5 opacity-80 leading-none max-w-full truncate"
+                                                          :style="`color:${tile.subFg}; font-size:${tile.subPx}px;`"
                                                           x-text="colorMetric === 'avg_rs' ? fmtPct(tile.weighted_changes_ratio) : ('RS ' + tile.avg_rs.toFixed(0))"></span>
                                                 </template>
                                             </div>
@@ -190,15 +130,17 @@
                                     :aria-label="`${tile.name} ${fmtPct(tile.weighted_changes_ratio)}`"
                                     class="absolute box-border p-[2px] text-left cursor-pointer"
                                     :style="`left:${tile.x}px; top:${tile.y}px; width:${tile.w}px; height:${tile.h}px;`">
-                                <div class="w-full h-full rounded-md px-1.5 py-1 flex flex-col justify-center items-center text-center transition-transform active:scale-[0.98] overflow-hidden"
+                                <div class="w-full h-full rounded-md px-1 py-0.5 flex flex-col justify-center items-center text-center transition-transform active:scale-[0.98] overflow-hidden"
                                      :style="`background-color:${tile.bg}; color:${tile.fg};`">
                                     <template x-if="tile.showLabel">
-                                        <span class="text-xs font-extrabold leading-tight line-clamp-2 break-keep"
+                                        <span class="font-extrabold leading-tight max-w-full overflow-hidden text-ellipsis"
+                                              :class="tile.singleLine ? 'whitespace-nowrap block w-full' : 'line-clamp-2 break-keep w-full'"
+                                              :style="`font-size:${tile.titlePx}px;`"
                                               x-text="tile.name"></span>
                                     </template>
                                     <template x-if="tile.showMetric">
-                                        <span class="font-mono text-[11px] font-bold mt-0.5 leading-none"
-                                              :style="`color:${tile.subFg};`"
+                                        <span class="font-mono font-bold mt-0.5 leading-none max-w-full truncate"
+                                              :style="`color:${tile.subFg}; font-size:${tile.metricPx}px;`"
                                               x-text="colorMetric === 'avg_rs' ? ('RS ' + tile.avg_rs.toFixed(1)) : fmtPct(tile.weighted_changes_ratio)"></span>
                                     </template>
                                 </div>
@@ -261,21 +203,85 @@
                         <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#DC2626]"></span>75↑</span>
                     </div>
                 </template>
-                <span class="font-mono">기준일 {{ date }} · 총 {{ summary.total_stocks }}종목</span>
+                <span class="font-mono">총 {{ summary.total_stocks }}종목</span>
             </div>
         </div>
     </section>
 
-    <!-- 3. Constituent Stocks Drilldown Slot (Loaded via HTMX when an industry is selected) -->
+    <!-- 2. Constituent Stocks Drilldown Slot (Loaded via HTMX when an industry is selected) -->
     <div id="sector-drilldown-container" class="scroll-mt-36"></div>
 
-    <!-- 4. Naver-style Detailed Industry Group Ranking Table -->
+    <!-- 3. Compact 3-Card Insight KPIs -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {% set top_rs = summary.top_rs_industry %}
+        <button type="button"
+                @click='selectIndustry({{ top_rs | tojson }})'
+                class="card bg-base-100 border border-base-200 hover:border-primary/40 rounded-xl p-3.5 sm:p-4 text-left transition-all shadow-xs hover:shadow-md cursor-pointer">
+            <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-base-content/55">주도 산업군 (평균 RS 1위)</span>
+                <span class="badge badge-xs badge-primary badge-soft font-mono font-bold">RS {{ "%.1f"|format(top_rs.avg_rs) }}</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+                <span class="text-base font-extrabold text-base-content truncate">{{ top_rs.industry_name }}</span>
+                <span class="text-sm font-mono font-bold shrink-0 {% if top_rs.weighted_changes_ratio > 0 %}text-error{% elif top_rs.weighted_changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">
+                    {{ "%+.2f"|format(top_rs.weighted_changes_ratio) }}%
+                </span>
+            </div>
+            <div class="mt-1 text-xs text-base-content/55 flex items-center gap-2">
+                <span>{{ top_rs.sector_name }}</span>
+                <span>·</span>
+                <span>RS 80+ {{ top_rs.rs_80_plus_count }}종목</span>
+            </div>
+        </button>
+
+        {% set top_ret = summary.top_return_industry %}
+        <button type="button"
+                @click='selectIndustry({{ top_ret | tojson }})'
+                class="card bg-base-100 border border-base-200 hover:border-primary/40 rounded-xl p-3.5 sm:p-4 text-left transition-all shadow-xs hover:shadow-md cursor-pointer">
+            <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-base-content/55">당일 강세 1위 (시총가중)</span>
+                <span class="badge badge-xs badge-error badge-soft font-mono font-bold">{{ "%+.2f"|format(top_ret.weighted_changes_ratio) }}%</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+                <span class="text-base font-extrabold text-base-content truncate">{{ top_ret.industry_name }}</span>
+                <span class="text-xs font-mono font-semibold text-base-content/70 shrink-0">RS {{ "%.1f"|format(top_ret.avg_rs) }}</span>
+            </div>
+            <div class="mt-1 text-xs text-base-content/55 flex items-center gap-2">
+                <span>{{ top_ret.sector_name }}</span>
+                <span>·</span>
+                <span>상승 {{ top_ret.advancing_count }}/{{ top_ret.stock_count }}</span>
+            </div>
+        </button>
+
+        {% set top_amt = summary.top_amount_industry %}
+        <button type="button"
+                @click='selectIndustry({{ top_amt | tojson }})'
+                class="card bg-base-100 border border-base-200 hover:border-primary/40 rounded-xl p-3.5 sm:p-4 text-left transition-all shadow-xs hover:shadow-md cursor-pointer">
+            <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-base-content/55">자금 집중 1위 (거래대금)</span>
+                <span class="badge badge-xs bg-base-200 text-base-content border border-base-300 font-mono font-bold">{{ top_amt.amount_formatted }}</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+                <span class="text-base font-extrabold text-base-content truncate">{{ top_amt.industry_name }}</span>
+                <span class="text-sm font-mono font-bold shrink-0 {% if top_amt.weighted_changes_ratio > 0 %}text-error{% elif top_amt.weighted_changes_ratio < 0 %}text-info{% else %}text-base-content/60{% endif %}">
+                    {{ "%+.2f"|format(top_amt.weighted_changes_ratio) }}%
+                </span>
+            </div>
+            <div class="mt-1 text-xs text-base-content/55 flex items-center gap-2">
+                <span>{{ top_amt.sector_name }}</span>
+                <span>·</span>
+                <span>시총 {{ top_amt.marcap_formatted }}</span>
+            </div>
+        </button>
+    </div>
+
+    <!-- 4. Detailed Industry Group Ranking Table -->
     <section class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-base-200 rounded-none md:rounded-xl shadow-none md:shadow-md overflow-hidden">
         <!-- Header & 10-Sector Filter Chips -->
         <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-base-200 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
                 <h2 class="text-sm sm:text-base font-extrabold text-base-content tracking-tight">
-                    WICS 산업군별 상세 현황
+                    산업군별 상세 현황
                     <span class="text-xs font-mono font-semibold text-base-content/50 ml-1" x-text="`(${sortedIndustries.length})`"></span>
                 </h2>
                 <span class="text-xs text-base-content/50 hidden sm:inline">행을 클릭하면 소속 종목을 확인할 수 있습니다</span>

@@ -6,12 +6,8 @@
 <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 md:pt-0 pb-6 sm:pb-8 !overflow-visible">
     {% set subnav_label = '섹터 메뉴' %}
     {% set subnav_items = [
-        {'key': 'sector', 'label': 'WICS 섹터', 'href': '/sector', 'active': True},
+        {'key': 'sector', 'label': '섹터', 'href': '/sector', 'active': True},
     ] %}
-    {% set date_hx_get = '/partials/sectors/overview' %}
-    {% set date_hx_target = '#sector-overview-container' %}
-    {% set date_hx_indicator = '#sector-loading' %}
-    {% set date_hx_include = '#sector-state-inputs' %}
     {% include 'partials/_domain_subnav.html' %}
 
     <div class="mobile-panel-body" data-shell-target="sector">

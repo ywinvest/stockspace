@@ -44,7 +44,7 @@
             sector: '섹터',
             strategy: '전략',
         };
-        const DATE_ENABLED_DOMAINS = new Set(['market', 'stock', 'sector']);
+        const DATE_ENABLED_DOMAINS = new Set(['market', 'stock']);
 
         const savedScrollY = {};
         const lastDomainIndex = { ...DOMAIN_DEFAULTS };

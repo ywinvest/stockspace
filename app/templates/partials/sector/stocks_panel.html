@@ -4,7 +4,7 @@
     <!-- Drilldown Header / Breadcrumb -->
     <div class="px-4 sm:px-5 py-3 border-b border-base-200 bg-primary/5 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 text-sm font-bold min-w-0">
-            <span class="text-base-content/55 shrink-0">{{ sector_name or 'WICS' }}</span>
+            <span class="text-base-content/55 shrink-0">{{ sector_name or '섹터' }}</span>
             {% if industry_name %}
             <span class="text-base-content/35">/</span>
             <span class="text-base-content font-extrabold truncate">{{ industry_name }}</span>
@@ -51,14 +51,16 @@
                         :aria-label="`${tile.name} ${fmtPct(tile.changes_ratio)} RS ${tile.rs}`"
                         class="absolute box-border p-[1.5px] text-left cursor-pointer group"
                         :style="`left:${tile.x}px; top:${tile.y}px; width:${tile.w}px; height:${tile.h}px;`">
-                    <div class="w-full h-full rounded-[4px] px-1.5 py-1 flex flex-col justify-center items-center text-center transition-all group-hover:brightness-110 overflow-hidden"
+                    <div class="w-full h-full rounded-[4px] px-1 py-0.5 flex flex-col justify-center items-center text-center transition-all group-hover:brightness-110 overflow-hidden"
                          :style="`background-color:${tile.bg}; color:${tile.fg};`">
-                        <template x-if="tile.showName">
-                            <span class="text-[11px] font-bold leading-tight truncate max-w-full" x-text="tile.name"></span>
+                        <template x-if="tile.showLabel">
+                            <span class="font-bold leading-tight truncate max-w-full w-full"
+                                  :style="`font-size:${tile.titlePx}px;`"
+                                  x-text="tile.name"></span>
                         </template>
                         <template x-if="tile.showMetric">
-                            <span class="font-mono text-[10px] font-extrabold mt-0.5 leading-none"
-                                  :style="`color:${tile.subFg};`"
+                            <span class="font-mono font-extrabold mt-0.5 leading-none truncate max-w-full"
+                                  :style="`color:${tile.subFg}; font-size:${tile.metricPx}px;`"
                                   x-text="colorMetric === 'avg_rs' ? ('RS ' + tile.rs.toFixed(0)) : fmtPct(tile.changes_ratio)"></span>
                         </template>
                     </div>
