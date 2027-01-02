@@ -38,7 +38,7 @@ def test_select_partial_cache_headers(date, has_data, expected):
     assert select_partial_cache_headers(date, has_data=has_data) == expected
 
 
-@pytest.mark.parametrize("path", ["/sector", "/strategy"])
+@pytest.mark.parametrize("path", ["/strategy"])
 def test_coming_soon_pages(client, path):
     response = client.get(path)
 

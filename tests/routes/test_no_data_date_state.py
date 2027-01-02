@@ -11,9 +11,15 @@ from tinybird.client import tinybird
         "/partials/stocks/rs?date=2026-02-01",
         "/partials/stocks/new-highs?date=2026-02-01",
         "/partials/stocks/screener?date=2026-02-01",
+        "/partials/sectors/overview?date=2026-02-01",
     ],
 )
 def test_all_five_partials_render_unified_no_data_date_state(client, monkeypatch, url):
+    monkeypatch.setattr(
+        tinybird.latest_rs_date,
+        "query",
+        lambda *args, **kwargs: {"data": [{"date": "2026-01-30"}]},
+    )
     monkeypatch.setattr(
         tinybird.latest_market_indices,
         "query",
@@ -36,6 +42,7 @@ def test_all_five_partials_render_unified_no_data_date_state(client, monkeypatch
     monkeypatch.setattr(tinybird.new_high_stocks, "query", lambda params: {"data": []})
     monkeypatch.setattr(tinybird.new_high_breadth_history, "query", lambda params: {"data": []})
     monkeypatch.setattr(tinybird.screen_stocks, "query", lambda params: {"data": []})
+    monkeypatch.setattr(tinybird.sector_overview, "query", lambda params: {"data": []})
 
     response = client.get(url, headers={"HX-Request": "true"})
 

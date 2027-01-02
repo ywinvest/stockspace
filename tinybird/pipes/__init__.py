@@ -7,6 +7,8 @@ from .new_high_breadth_history import new_high_breadth_history
 from .market_ranking_stocks import market_ranking_stocks
 from .rs_leader_stocks import rs_leader_stocks
 from .screen_stocks import screen_stocks
+from .sector_overview import sector_overview
+from .sector_stocks import sector_stocks
 
 __all__ = [
     "top_rs_stocks",
@@ -18,4 +20,6 @@ __all__ = [
     "market_ranking_stocks",
     "rs_leader_stocks",
     "screen_stocks",
+    "sector_overview",
+    "sector_stocks",
 ]

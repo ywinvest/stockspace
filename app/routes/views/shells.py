@@ -6,6 +6,7 @@ from app.crud.market import (
     RANKING_TABS,
     normalize_ranking_params,
 )
+from app.crud.sector import SECTOR_MARKETS
 from app.crud.stock import get_latest_rs_date
 from app.crud.stock.screener import (
     AMOUNT_OPTIONS,
@@ -33,14 +34,6 @@ def get_page_shell(
     date: str | None = None,
 ):
     """모바일 ViewPager 인접 탭 프리로드를 위한 경량 페이지 셸 파셜 반환"""
-    if tab_key == "sector":
-        return templates.TemplateResponse(
-            request=request,
-            name="partials/shells/sector.html",
-            context={},
-            headers=PAGE_CACHE_HEADERS,
-        )
-
     if tab_key == "strategy":
         return templates.TemplateResponse(
             request=request,
@@ -50,6 +43,18 @@ def get_page_shell(
         )
 
     resolved_date = date or get_latest_rs_date()
+
+    if tab_key == "sector":
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/shells/sector.html",
+            context={
+                "date": resolved_date,
+                "market": "ALL",
+                "sector_markets": SECTOR_MARKETS,
+            },
+            headers=PAGE_CACHE_HEADERS,
+        )
 
     if tab_key == "market":
         return templates.TemplateResponse(

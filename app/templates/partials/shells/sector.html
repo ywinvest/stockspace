@@ -1,4 +1,49 @@
-{% set coming_soon_icon = 'sector' %}
-{% set coming_soon_title = '섹터 분석' %}
-{% set coming_soon_description = '업종·테마별 자금 흐름과 주도 섹터 강도 분석 기능을 준비하고 있습니다.' %}
-{% include 'partials/_coming_soon.html' %}
+<div class="space-y-4 sm:space-y-5"
+     x-data="sectorControls('{{ market or 'ALL' }}')">
+
+    <!-- Hidden state inputs for date picker hx-include -->
+    <div id="sector-state-inputs" class="hidden">
+        <input type="hidden" name="market" :value="market">
+    </div>
+
+    <!-- Top Market Selector Bar -->
+    <div class="card bg-base-100 -mx-4 sm:-mx-6 md:mx-0 border-y md:border border-base-200 rounded-none md:rounded-xl shadow-none md:shadow-sm">
+        <div class="px-4 sm:px-6 flex items-center justify-between gap-3">
+            <div role="tablist" aria-label="시장 구분" class="grid grid-cols-3 w-full sm:w-auto sm:inline-flex sm:gap-6 -mb-px">
+                {% for m in sector_markets %}
+                <button type="button"
+                        role="tab"
+                        :aria-selected="market === '{{ m.key }}'"
+                        @click="selectMarket('{{ m.key }}')"
+                        class="w-full sm:w-auto inline-flex items-center justify-center py-2.5 sm:py-3 text-sm sm:text-base border-b-2 transition-colors cursor-pointer whitespace-nowrap"
+                        :class="market === '{{ m.key }}' ? 'border-primary text-base-content font-bold' : 'border-transparent text-base-content/55 hover:text-base-content hover:border-base-content/20 font-medium'">
+                    {{ m.label }}
+                </button>
+                {% endfor %}
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 text-xs text-base-content/55 font-medium shrink-0">
+                <span class="badge badge-xs badge-primary badge-soft font-mono">WICS</span>
+                <span>10개 섹터 · 28개 산업군</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Overview & Loading Wrapper -->
+    <div class="relative min-h-[360px]">
+        <div id="sector-loading"
+             x-data
+             @htmx:after-settle.window="if ($event.detail.target && $event.detail.target.id === 'sector-overview-container') $el.classList.remove('initial-loading')"
+             class="htmx-indicator initial-loading absolute inset-0 z-30 flex flex-col items-center justify-start bg-base-200/75 backdrop-blur-sm rounded-xl">
+            <div class="sticky top-48 py-16">
+                <span class="loading loading-spinner loading-lg text-primary"></span>
+            </div>
+        </div>
+
+        <div id="sector-overview-container"
+             class="w-full"
+             hx-get="/partials/sectors/overview?market={{ market or 'ALL' }}{{ '&date=' + date if date else '' }}"
+             hx-trigger="load"
+             hx-indicator="#sector-loading">
+        </div>
+    </div>
+</div>
