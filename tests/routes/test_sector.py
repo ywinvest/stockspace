@@ -76,7 +76,8 @@ def test_sector_overview_partial_populated_and_empty(client, monkeypatch):
     assert 'aria-label="분류 단계"' not in res_latest.text
     assert 'aria-label="상위 분류로 이동"' in res_latest.text
     assert 'id="sector-canvas-loading"' in res_latest.text
-    assert 'hx-disinherit="hx-indicator"' in res_latest.text
+    assert 'hx-indicator="#sector-canvas-loading"' in res_latest.text
+    assert "소속 종목을 불러오는 중" not in res_latest.text
 
     res_dated = client.get("/partials/sectors/overview?date=2026-12-30&market=KOSPI")
     assert res_dated.status_code == 200

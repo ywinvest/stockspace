@@ -164,9 +164,8 @@
             <div id="sector-canvas-loading"
                  x-show="stockZoomLoading"
                  x-cloak
-                 class="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-base-200/60 backdrop-blur-sm">
+                 class="absolute inset-0 z-30 flex items-center justify-center bg-base-200/60 backdrop-blur-sm">
                 <span class="loading loading-spinner loading-lg text-primary"></span>
-                <span class="text-xs font-semibold text-base-content/75">소속 종목을 불러오는 중입니다...</span>
             </div>
 
             <!-- Card Grid View (Levels 1-3, Default) -->
@@ -381,11 +380,11 @@
             </div>
         </div>
 
-            <!-- 4th-Level Stock Zoom-In Canvas Slot (Loaded via HTMX without triggering page-wide indicator) -->
+            <!-- 4th-Level Stock Zoom-In Canvas Slot (Loaded via HTMX with canvas-scoped indicator) -->
             <div x-show="stockZoomActive && !stockZoomLoading"
                  x-cloak
                  id="sector-stocks-canvas-slot"
-                 hx-disinherit="hx-indicator"></div>
+                 hx-indicator="#sector-canvas-loading"></div>
         </div>
     </section>
 

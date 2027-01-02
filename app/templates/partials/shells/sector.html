@@ -12,6 +12,7 @@
          class="w-full"
          hx-get="/partials/sectors/overview{{ '?date=' + date if date else '' }}"
          hx-trigger="load"
-         hx-indicator="#sector-loading">
+         hx-indicator="#sector-loading"
+         hx-disinherit="hx-indicator">
     </div>
 </div>
