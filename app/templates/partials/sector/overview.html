@@ -132,12 +132,8 @@
                 </template>
 
                 <span x-show="!stockZoomActive"
-                      class="badge badge-xs badge-ghost font-mono text-[10px] shrink-0"
-                      x-text="`${currentItems.length}개 ${effectiveLevelLabel}`"></span>
-                <span x-show="stockZoomActive"
-                      class="badge badge-xs badge-primary badge-soft font-mono text-[10px] shrink-0">
-                    종목
-                </span>
+                      class="text-xs font-mono tabular-nums text-primary font-semibold shrink-0"
+                      x-text="currentItems.length"></span>
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
