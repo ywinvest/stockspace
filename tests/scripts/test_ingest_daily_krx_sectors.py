@@ -77,6 +77,10 @@ def test_fetch_and_process_wics_sectors_normalizes_and_deduplicates():
         "2026-12-30",
         session=mock_session,
         industry_codes=("G4530", "G2510"),
+        sub_industry_map={
+            "005930": ("278", "반도체와반도체장비"),
+            "005380": ("273", "자동차"),
+        },
     )
 
     assert list(df.columns) == mod.REQUIRED_COLUMNS
@@ -85,7 +89,38 @@ def test_fetch_and_process_wics_sectors_normalizes_and_deduplicates():
     assert df.loc[0, "source"] == "wics"
     assert df.loc[0, "code"] == "005930"
     assert df.loc[0, "industry_name"] == "반도체와반도체장비"
+    assert df.loc[0, "sub_industry_code"] == "278"
+    assert df.loc[0, "sub_industry_name"] == "반도체와반도체장비"
+    assert df.loc[1, "sub_industry_code"] == "273"
+    assert df.loc[1, "sub_industry_name"] == "자동차"
     assert df["wgt"].dtype == "float32"
+
+
+def test_fetch_naver_sub_industry_map_parses_groups_and_stocks():
+    mock_session = MagicMock()
+
+    def fake_get(url, params, headers, timeout):
+        resp = MagicMock()
+        resp.raise_for_status.return_value = None
+        resp.text = "{}"
+        if url == mod.NAVER_INDUSTRY_LIST_URL:
+            resp.json.return_value = {
+                "groups": [
+                    {"no": 285, "name": "방송과엔터테인먼트"},
+                ]
+            }
+        else:
+            resp.json.return_value = {
+                "stocks": [
+                    {"itemCode": "352820", "stockName": "하이브"},
+                ]
+            }
+        return resp
+
+    mock_session.get.side_effect = fake_get
+
+    mapping = mod.fetch_naver_sub_industry_map(session=mock_session, max_workers=1)
+    assert mapping == {"352820": ("285", "방송과엔터테인먼트")}
 
 
 def test_fetch_and_process_wics_sectors_raises_on_empty_source():
@@ -100,6 +135,7 @@ def test_fetch_and_process_wics_sectors_raises_on_empty_source():
             "2026-12-30",
             session=mock_session,
             industry_codes=("G4530",),
+            include_naver_sub_industry=False,
         )
 
 

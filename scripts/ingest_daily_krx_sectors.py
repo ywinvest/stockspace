@@ -1,4 +1,5 @@
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 import sys
 import time
@@ -23,7 +24,9 @@ from tinybird_utils import (
 DATASOURCE_NAME = "krx_daily_stock_sectors"
 SOURCE_NAME = "wics"
 WISEINDEX_URL = "https://www.wiseindex.com/Index/GetIndexComponets"
-WISEINDEX_HEADERS = {
+NAVER_INDUSTRY_LIST_URL = "https://m.stock.naver.com/api/stocks/industry"
+NAVER_INDUSTRY_DETAIL_URL = "https://m.stock.naver.com/api/stocks/industry/{industry_no}"
+BROWSER_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -72,6 +75,8 @@ REQUIRED_COLUMNS: list[str] = [
     "sector_name",
     "industry_code",
     "industry_name",
+    "sub_industry_code",
+    "sub_industry_name",
     "wgt",
 ]
 
@@ -98,7 +103,7 @@ def fetch_wics_industry_components(
     response = session.get(
         WISEINDEX_URL,
         params=params,
-        headers=WISEINDEX_HEADERS,
+        headers=BROWSER_HEADERS,
         timeout=15,
     )
     response.raise_for_status()
@@ -106,12 +111,107 @@ def fetch_wics_industry_components(
     return payload.get("list") or []
 
 
+def _fetch_naver_industry_stocks(
+    industry_no: str,
+    industry_name: str,
+    session: requests.Session | None = None,
+) -> list[tuple[str, str, str]]:
+    """Fetch all constituent stock codes for one Naver Finance industry (WICS Level 3)."""
+    sess = session or create_retry_session(
+        allowed_methods=["GET"],
+        status_forcelist=(429, 500, 502, 503, 504),
+        total=3,
+        backoff_factor=1.0,
+    )
+    results: list[tuple[str, str, str]] = []
+    page = 1
+    page_size = 100
+    while True:
+        resp = sess.get(
+            NAVER_INDUSTRY_DETAIL_URL.format(industry_no=industry_no),
+            params={"page": page, "pageSize": page_size},
+            headers=BROWSER_HEADERS,
+            timeout=15,
+        )
+        resp.raise_for_status()
+        if not resp.text.strip():
+            break
+        payload = resp.json()
+        stocks = payload.get("stocks") or []
+        for st in stocks:
+            code = str(st.get("itemCode") or "").strip()
+            if code:
+                results.append((code, industry_no, industry_name))
+        if len(stocks) < page_size:
+            break
+        page += 1
+    return results
+
+
+def fetch_naver_sub_industry_map(
+    session: requests.Session | None = None,
+    max_workers: int = 4,
+) -> dict[str, tuple[str, str]]:
+    """Fetch Naver Finance 79 industries (WICS Level 3 sub-industries) as {code: (no, name)}."""
+    sess = session or create_retry_session(
+        allowed_methods=["GET"],
+        status_forcelist=(429, 500, 502, 503, 504),
+        total=3,
+        backoff_factor=1.5,
+    )
+    print("📥 2. Fetching Naver Finance industries (WICS Level 3 sub-industries)...", flush=True)
+    t0 = time.time()
+
+    list_resp = sess.get(
+        NAVER_INDUSTRY_LIST_URL,
+        params={"page": 1, "pageSize": 100},
+        headers=BROWSER_HEADERS,
+        timeout=15,
+    )
+    list_resp.raise_for_status()
+    groups = list_resp.json().get("groups") or []
+
+    mapping: dict[str, tuple[str, str]] = {}
+    if not groups:
+        return mapping
+
+    if session is not None or max_workers <= 1:
+        for g in groups:
+            no_str = str(g.get("no") or "").strip()
+            name_str = str(g.get("name") or "").strip()
+            if not no_str or not name_str:
+                continue
+            for code, sub_no, sub_name in _fetch_naver_industry_stocks(no_str, name_str, session=sess):
+                mapping.setdefault(code, (sub_no, sub_name))
+    else:
+        def _worker(g: dict) -> list[tuple[str, str, str]]:
+            no_str = str(g.get("no") or "").strip()
+            name_str = str(g.get("name") or "").strip()
+            if not no_str or not name_str:
+                return []
+            return _fetch_naver_industry_stocks(no_str, name_str)
+
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            for items in executor.map(_worker, groups):
+                for code, sub_no, sub_name in items:
+                    mapping.setdefault(code, (sub_no, sub_name))
+
+    print(
+        f"  -> Mapped {len(mapping):,} stock codes across {len(groups)} Naver industries "
+        f"in {time.time() - t0:.2f}s.",
+        flush=True,
+    )
+    return mapping
+
+
 def fetch_and_process_wics_sectors(
     target_date: str,
     session: requests.Session | None = None,
     industry_codes: tuple[str, ...] = WICS_INDUSTRY_CODES,
+    sub_industry_map: dict[str, tuple[str, str]] | None = None,
+    include_naver_sub_industry: bool = True,
 ) -> pd.DataFrame:
-    """Fetch all WICS industry groups for target_date and normalize to Tinybird schema."""
+    """Fetch WICS Level 1/2 sectors and enrich with Naver Finance Level 3 sub-industries."""
     dt_compact = target_date.replace("-", "")
     sess = session or create_retry_session(
         allowed_methods=["GET"],
@@ -160,6 +260,19 @@ def fetch_and_process_wics_sectors(
 
     df = df.drop_duplicates(subset=["code"], keep="first").copy()
 
+    if sub_industry_map is None:
+        if include_naver_sub_industry:
+            try:
+                sub_industry_map = fetch_naver_sub_industry_map(session=session)
+            except Exception as e:
+                print(
+                    f"⚠️ Naver Finance sub-industry fetch failed (falling back to empty): {e}",
+                    flush=True,
+                )
+                sub_industry_map = {}
+        else:
+            sub_industry_map = {}
+
     df["date"] = target_date
     df["source"] = SOURCE_NAME
     df["name"] = df["name"].fillna("").astype(str).str.strip()
@@ -172,14 +285,19 @@ def fetch_and_process_wics_sectors(
         .astype(str)
         .map(normalize_wics_industry_name)
     )
+    df["sub_industry_code"] = df["code"].map(lambda c: sub_industry_map.get(c, ("", ""))[0]).astype(str)
+    df["sub_industry_name"] = df["code"].map(lambda c: sub_industry_map.get(c, ("", ""))[1]).astype(str)
     df["wgt"] = pd.to_numeric(df["wgt"], errors="coerce").fillna(0.0).astype("float32")
 
     df = df[REQUIRED_COLUMNS].reset_index(drop=True)
     sector_cnt = df["sector_code"].nunique()
     industry_cnt = df["industry_code"].nunique()
+    sub_matched = int((df["sub_industry_code"] != "").sum())
+    sub_cnt = int(df.loc[df["sub_industry_code"] != "", "sub_industry_code"].nunique())
     print(
-        f"  -> Processed {len(df):,} stocks across {sector_cnt} WICS sectors "
-        f"and {industry_cnt} industry groups in {time.time() - t0:.2f}s.",
+        f"  -> Processed {len(df):,} stocks across {sector_cnt} sectors, "
+        f"{industry_cnt} industry groups, and {sub_cnt} sub-industries "
+        f"({sub_matched:,}/{len(df):,} matched) in {time.time() - t0:.2f}s.",
         flush=True,
     )
     return df
@@ -243,7 +361,7 @@ def ingest_daily_sectors(target_date_str: str | None = None, dry_run: bool = Fal
             flush=True,
         )
         delete_existing_records(
-            tinybird.datasources.krx_daily_stock_sectors,
+            tinybird.krx_daily_stock_sectors,
             DATASOURCE_NAME,
             f"date = '{target_date}' AND source = '{SOURCE_NAME}'",
         )
@@ -259,7 +377,7 @@ def ingest_daily_sectors(target_date_str: str | None = None, dry_run: bool = Fal
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Ingest daily WICS stock sector classifications into Tinybird."
+        description="Ingest daily WICS stock sector classifications (Levels 1-3) into Tinybird."
     )
     parser.add_argument(
         "--date",

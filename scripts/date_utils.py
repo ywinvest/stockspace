@@ -21,9 +21,10 @@ def is_trading_date(target_date: str) -> bool:
 
         # Check against KOSPI index to verify trading took place on target_date
         start_check = (dt - timedelta(days=5)).strftime("%Y-%m-%d")
-        for symbol in ("NAVER:KOSPI", "KS11"):
+        end_exclusive = (dt + timedelta(days=1)).strftime("%Y-%m-%d")
+        for symbol, end_str in (("NAVER:KOSPI", target_date), ("KS11", target_date), ("YAHOO:^KS11", end_exclusive)):
             try:
-                df = fdr.DataReader(symbol, start_check, target_date)
+                df = fdr.DataReader(symbol, start_check, end_str)
                 if df is not None and not df.empty:
                     dates = df.index.strftime("%Y-%m-%d").tolist()
                     return target_date in dates

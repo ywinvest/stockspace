@@ -14,6 +14,8 @@ krx_daily_stock_sectors = define_datasource(
             "sector_name": t.string(),
             "industry_code": t.string(),
             "industry_name": t.string(),
+            "sub_industry_code": t.string().default(""),
+            "sub_industry_name": t.string().default(""),
             "wgt": t.float32(),
         },
         "engine": engine.merge_tree({
