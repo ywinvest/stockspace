@@ -8,15 +8,23 @@ _session = requests.Session()
 _original_get = requests.get
 _original_post = requests.post
 
+from urllib.parse import urlparse
+
+
+def _is_krx_url(url) -> bool:
+  host = (urlparse(str(url)).hostname or "").lower()
+  return host == "krx.co.kr" or host.endswith(".krx.co.kr")
+
+
 def _patched_get(url, params=None, **kwargs):
-  # 호출 시 쿠키를 직접 명시하지 않았다면 krx 인증 세션의 쿠키를 주입합니다.
-  if 'cookies' not in kwargs:
+  # 호출 시 쿠키를 직접 명시하지 않았고 KRX 도메인 요청일 때만 인증 세션 쿠키를 주입합니다.
+  if 'cookies' not in kwargs and _is_krx_url(url):
     kwargs['cookies'] = _session.cookies
   return _original_get(url, params=params, **kwargs)
 
 def _patched_post(url, data=None, json=None, **kwargs):
-  # 호출 시 쿠키를 직접 명시하지 않았다면 krx 인증 세션의 쿠키를 주입합니다.
-  if 'cookies' not in kwargs:
+  # 호출 시 쿠키를 직접 명시하지 않았고 KRX 도메인 요청일 때만 인증 세션 쿠키를 주입합니다.
+  if 'cookies' not in kwargs and _is_krx_url(url):
     kwargs['cookies'] = _session.cookies
   return _original_post(url, data=data, json=json, **kwargs)
 
